@@ -4,7 +4,7 @@
 
 PostgreSQL is the supported database. The domain migration adds `CHECK` constraints with `ALTER TABLE ... ADD CONSTRAINT`, which PostgreSQL accepts and SQLite does not. `config/database.php` defaults to `pgsql`. `docker/start.sh` sets `DB_CONNECTION=pgsql` and exits if `DB_URL` is empty.
 
-SQLite is not a fallback. A previous Render deploy failed because the container had no `DATABASE_URL` and Laravel opened `api/database/database.sqlite`.
+SQLite is not a fallback. The app expects PostgreSQL. Namecheap shared hosting provides PostgreSQL 10.23 on Stellar Plus and Stellar Business. This project is developed on PostgreSQL 16 and newer. If a migration fails on 10.23, use a VPS with PostgreSQL 16 or newer.
 
 ## What was validated
 
@@ -31,7 +31,7 @@ That PHPUnit run applies:
 ## Production steps
 
 1. Create an empty PostgreSQL database and a role that can use only that database.
-2. Set `DB_URL` or `DATABASE_URL` to that database. On Render, connect the database so `DATABASE_URL` is injected. `docker/start.sh` copies it to `DB_URL`.
+2. On Namecheap, set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` from cPanel. `DB_URL` is optional.
 3. Set `APP_KEY` before the first boot.
 4. Start the container. It runs `php artisan migrate --force`.
 5. Confirm `GET /api/v1/health` returns `"database":"ok"`.

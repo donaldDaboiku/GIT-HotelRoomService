@@ -4,6 +4,12 @@ import { api, staffToken } from '../api/client'
 import { Notice, StatusPill } from '../components/ui'
 import { formatMinor, formatWhen } from '../lib/money'
 
+type Meta = {
+  current_page: number
+  last_page: number
+  total: number
+}
+
 type Row = {
   id: number
   reference: string
@@ -22,13 +28,17 @@ type Row = {
 export function RequestListPage() {
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState<Row[]>([])
+  const [meta, setMeta] = useState<Meta | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [search, setSearch] = useState(params.get('search') ?? '')
 
   useEffect(() => {
     const query = params.toString()
-    api<{ data: Row[] }>(`/staff/requests${query ? `?${query}` : ''}`, { token: staffToken() })
-      .then((body) => setRows(body.data))
+    api<{ data: Row[]; meta: Meta }>(`/staff/requests${query ? `?${query}` : ''}`, { token: staffToken() })
+      .then((body) => {
+        setRows(body.data)
+        setMeta(body.meta)
+      })
       .catch(setError)
   }, [params])
 
@@ -36,6 +46,7 @@ export function RequestListPage() {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
+    if (key !== 'page') next.delete('page')
     setParams(next)
   }
 
@@ -101,6 +112,13 @@ export function RequestListPage() {
           </tbody>
         </table>
       </div>
+      {meta && meta.last_page > 1 ? (
+        <div className="actions">
+          <button className="btn" type="button" disabled={meta.current_page <= 1} onClick={() => update('page', String(meta.current_page - 1))}>Previous</button>
+          <span className="muted">Page {meta.current_page} of {meta.last_page} · {meta.total} requests</span>
+          <button className="btn" type="button" disabled={meta.current_page >= meta.last_page} onClick={() => update('page', String(meta.current_page + 1))}>Next</button>
+        </div>
+      ) : null}
     </div>
   )
 }

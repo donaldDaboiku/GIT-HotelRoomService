@@ -19,10 +19,12 @@ Prices and totals sent by the browser are rejected, not ignored.
 `POST /guest/sessions`
 
 ```json
-{ "hotel_code": "aurora-lagos", "room_code": "32-character-public-code" }
+{ "hotel_code": "aurora-lagos", "room_code": "48-character-hex-public-code" }
 ```
 
-`201` returns `data.token`, `data.expires_at`, `data.hotel`, and `data.room`. Inactive hotels, inactive rooms, and revoked codes return 404.
+`201` returns `data.token`, `data.expires_at`, `data.hotel`, and `data.room`. Unknown codes return 404 with `code: qr_invalid`. Inactive hotels, inactive rooms, and revoked codes return 404 with `code: qr_revoked`. Older 32-character codes remain valid until they are reissued.
+
+`GET /guest/context` returns 401 with `code` `session_invalid`, `session_expired`, or `session_revoked` when the guest token cannot be used.
 
 `GET /guest/context` returns the same hotel and room payload.
 
@@ -50,7 +52,7 @@ Prices and totals sent by the browser are rejected, not ignored.
 
 Quote may omit `payment_method`. The response totals are `subtotal_minor`, `service_charge_minor`, `tax_minor`, and `total_minor`. A created order is status `submitted` and payment status `unpaid`. That is a request, not a paid order.
 
-`GET /guest/requests` and `GET /guest/requests/{reference}` return only rows for the current guest token. The body includes status history, guest-visible messages, totals, and feedback eligibility. Internal notes, priority, and staff names are omitted.
+`GET /guest/requests?page=1` and `GET /guest/requests/{reference}` return only rows for the current guest token. The list is 20 rows per page. `meta` has `current_page`, `last_page`, `per_page`, and `total`. The body includes status history, guest-visible messages, totals, and feedback eligibility. Internal notes, priority, and staff names are omitted.
 
 `POST /guest/requests/{reference}/cancel` cancels a `submitted` request.
 
@@ -114,15 +116,27 @@ All routes require `hotel_admin`.
 
 `PATCH /admin/settings` updates welcome text, basis points, payment flags, hours, notification preferences, and the three response targets. `allow_online_payment: true` is rejected.
 
-`GET /admin/rooms`, `POST /admin/rooms`, `PATCH /admin/rooms/{id}`
+`GET /admin/rooms?q=&status=active|inactive&qr=active|missing&page=1&per_page=50`
 
-Room body: `number`, `floor`, `room_type`, `is_active`. Creating a room issues a QR token.
+`POST /admin/rooms`, `GET /admin/rooms/{id}`, `PATCH /admin/rooms/{id}`
 
-`GET /admin/rooms/{id}/history`
+Room body: `number`, `floor`, `room_type`, `is_active`. Creating a room issues a QR token. Deactivating a room ends that room’s guest sessions.
+
+`GET /admin/rooms/{id}/history` returns recent guest requests for the room.
+
+`GET /admin/rooms/{id}/qr-history` returns QR tokens, including revoked rows.
 
 `POST /admin/rooms/{id}/qr-code` `{ "action": "issue" | "revoke" | "reissue" }`
 
+`POST /admin/rooms/{id}/sessions/revoke` ends current guest sessions for the room.
+
+`POST /admin/rooms/qr-codes/generate` issues QR codes for rooms that do not have an active code. At most 200 rooms are processed per call.
+
+`GET /admin/rooms/qr-codes.zip` downloads PNG files for rooms with an active QR.
+
 `GET /admin/rooms/{id}/qr-code.svg` and `GET /admin/rooms/{id}/qr-code.png`
+
+Reissue and revoke end current guest sessions for that room. The previous public code cannot open a new session.
 
 `GET` and `POST /admin/service-categories`
 

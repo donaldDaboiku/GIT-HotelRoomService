@@ -18,7 +18,7 @@ PostgreSQL. Money is `bigint` minor units (kobo). Rates are basis points from 0 
 | `services` | A requestable service, fee, and department | Hotel |
 | `menu_categories` | Menu grouping | Hotel |
 | `menu_items` | Price, image, availability, sold-out flag | Hotel |
-| `guest_access_tokens` | SHA-256 of the guest session, scoped to one room | Hotel and room |
+| `guest_access_tokens` | SHA-256 of the guest session, scoped to one room, with expiry and optional `revoked_at` | Hotel and room |
 | `requests` | Service, order, or maintenance request, totals, payment status | Hotel, room, guest token |
 | `request_items` | Snapshot of name and price at submission | Request and hotel |
 | `request_assignments` | Department and optional staff member | Request |

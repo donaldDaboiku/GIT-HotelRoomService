@@ -21,13 +21,21 @@ class GuestRequestController extends Controller
     public function index(Request $request): JsonResponse
     {
         $token = $request->attributes->get('guestToken');
-        $rows = HotelRequest::query()
+        $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
+        $page = HotelRequest::query()
+            ->with(['room', 'items', 'statusHistories', 'notes', 'feedback', 'attachments', 'hotel.settings'])
             ->where('guest_access_token_id', $token->id)
             ->latest('submitted_at')
-            ->get();
+            ->paginate(20);
 
         return response()->json([
-            'data' => $rows->map(fn (HotelRequest $row) => RequestPresenter::guest($row))->values(),
+            'data' => $page->getCollection()->map(fn (HotelRequest $row) => RequestPresenter::guest($row))->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
         ]);
     }
 

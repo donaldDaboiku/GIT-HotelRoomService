@@ -199,9 +199,14 @@ th, td { text-align: left; padding: 0.7rem 0.4rem; border-bottom: 1px solid var(
   padding: 1.5rem;
   text-align: center;
 }
-.print-sheet svg { width: 240px; height: 240px; }
+.print-sheet img { margin: 0.8rem auto; }
+.print-logo { width: 72px; height: 72px; object-fit: contain; }
+.print-room { font-family: var(--serif); font-size: 1.6rem; margin: 0.4rem 0; }
+.print-grid { display: grid; gap: 1rem; }
+@media (min-width: 800px) { .print-grid { grid-template-columns: 1fr 1fr; } }
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
-  .print-sheet { border: none; box-shadow: none; }
+  .print-sheet { border: none; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
+  .print-grid { display: block; }
 }

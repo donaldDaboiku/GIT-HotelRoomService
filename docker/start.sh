@@ -1,18 +1,12 @@
 #!/bin/sh
 set -eu
 
-if [ -n "${RENDER_EXTERNAL_URL:-}" ]; then
-    export APP_URL="$RENDER_EXTERNAL_URL"
-    export FRONTEND_URL="$RENDER_EXTERNAL_URL"
-    export CORS_ALLOWED_ORIGINS="$RENDER_EXTERNAL_URL"
-fi
-
 if [ -n "${DATABASE_URL:-}" ] && [ -z "${DB_URL:-}" ]; then
     export DB_URL="$DATABASE_URL"
 fi
 export DB_CONNECTION=pgsql
 if [ -z "${DB_URL:-}" ]; then
-    echo "PostgreSQL is required. Connect a Render Postgres database to this service so DATABASE_URL is set."
+    echo "PostgreSQL is required. Set DB_URL or DATABASE_URL before starting the container."
     exit 1
 fi
 case "${APP_KEY:-}" in

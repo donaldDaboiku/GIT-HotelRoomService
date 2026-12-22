@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\QrTokenStatus;
+use App\Models\GuestAccessToken;
 use App\Models\Hotel;
 use App\Models\Room;
 use App\Models\RoomQrToken;
@@ -13,49 +14,118 @@ use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 final class QrCodeService
 {
-    public function issue(Room $room, User $actor, ?string $ip = null): RoomQrToken
-    {
-        $existing = $room->activeQr()->first();
-        if ($existing instanceof RoomQrToken) {
-            return $existing;
-        }
-
-        return $this->create($room, $actor, 'qr.issued', $ip);
-    }
-
-    public function reissue(Room $room, User $actor, ?string $ip = null): RoomQrToken
-    {
+    public function issue(
+        Room $room,
+        User $actor,
+        ?string $ip = null
+    ): RoomQrToken {
         return DB::transaction(function () use ($room, $actor, $ip) {
-            $this->revokeActive($room, $actor, $ip, false);
+            $lockedRoom = Room::query()
+                ->whereKey($room->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            return $this->create($room, $actor, 'qr.reissued', $ip);
+            $existing = $lockedRoom->activeQr()->first();
+
+            if ($existing instanceof RoomQrToken) {
+                return $existing;
+            }
+
+            return $this->create(
+                $lockedRoom,
+                $actor,
+                'qr.issued',
+                $ip
+            );
         });
     }
 
-    public function revoke(Room $room, User $actor, ?string $ip = null): void
-    {
-        $this->revokeActive($room, $actor, $ip, true);
+    public function reissue(
+        Room $room,
+        User $actor,
+        ?string $ip = null
+    ): RoomQrToken {
+        return DB::transaction(function () use ($room, $actor, $ip) {
+            $lockedRoom = Room::query()
+                ->whereKey($room->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->revokeActive(
+                $lockedRoom,
+                $actor,
+                $ip,
+                false
+            );
+            $this->revokeSessions($lockedRoom);
+
+            return $this->create(
+                $lockedRoom,
+                $actor,
+                'qr.reissued',
+                $ip
+            );
+        });
     }
 
-    public function url(Hotel $hotel, RoomQrToken $token): string
+    public function revoke(
+        Room $room,
+        User $actor,
+        ?string $ip = null
+    ): void {
+        DB::transaction(function () use ($room, $actor, $ip) {
+            $lockedRoom = Room::query()
+                ->whereKey($room->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->revokeActive(
+                $lockedRoom,
+                $actor,
+                $ip,
+                true
+            );
+            $this->revokeSessions($lockedRoom);
+        });
+    }
+
+    public function revokeSessions(Room $room): void
     {
-        return rtrim((string) config('hotel.frontend_url'), '/')
-            .'/h/'.$hotel->public_code
-            .'/r/'.$token->public_code;
+        GuestAccessToken::query()
+            ->where('room_id', $room->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+    }
+
+    public function url(
+        Hotel $hotel,
+        RoomQrToken $token
+    ): string {
+        return rtrim(
+            (string) config('hotel.frontend_url'),
+            '/'
+        )
+            . '/h/' . $hotel->public_code
+            . '/r/' . $token->public_code;
     }
 
     public function svg(string $contents): string
     {
-        $rendered = $this->render($contents, QRMarkupSVG::class);
-        if (! str_contains($rendered, '<svg')) {
-            throw new RuntimeException('QR renderer did not return SVG.');
+        $rendered = $this->render(
+            $contents,
+            QRMarkupSVG::class
+        );
+
+        if (!str_contains($rendered, '<svg')) {
+            throw new RuntimeException(
+                'QR renderer did not return SVG.'
+            );
         }
 
         return $rendered;
@@ -63,59 +133,121 @@ final class QrCodeService
 
     public function png(string $contents): string
     {
-        $rendered = $this->render($contents, QRGdImagePNG::class);
-        if (! str_starts_with($rendered, "\x89PNG")) {
-            throw new RuntimeException('QR renderer did not return PNG.');
+        $rendered = $this->render(
+            $contents,
+            QRGdImagePNG::class
+        );
+
+        if (!str_starts_with($rendered, "\x89PNG")) {
+            throw new RuntimeException(
+                'QR renderer did not return PNG.'
+            );
         }
 
         return $rendered;
     }
 
-    private function render(string $contents, string $output): string
-    {
-        $options = new QROptions([
+    private function render(
+        string $contents,
+        string $output
+    ): string {
+        $options = [
             'outputInterface' => $output,
             'outputBase64' => false,
             'eccLevel' => EccLevel::M,
-            'scale' => 8,
+            'scale' => $output === QRGdImagePNG::class ? 12 : 8,
             'addQuietzone' => true,
-        ]);
+        ];
 
         $rendered = (new QRCode($options))->render($contents);
-        if (! is_string($rendered)) {
-            throw new RuntimeException('QR renderer returned an unexpected type.');
+
+        if (!is_string($rendered)) {
+            throw new RuntimeException(
+                'QR renderer returned an unexpected type.'
+            );
         }
 
         return $rendered;
     }
 
-    private function create(Room $room, User $actor, string $action, ?string $ip): RoomQrToken
-    {
-        $token = RoomQrToken::query()->create([
-            'hotel_id' => $room->hotel_id,
-            'room_id' => $room->id,
-            'public_code' => Str::lower(Str::random(32)),
-            'status' => QrTokenStatus::Active,
-        ]);
+    private function create(
+        Room $room,
+        User $actor,
+        string $action,
+        ?string $ip
+    ): RoomQrToken {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            try {
+                return DB::transaction(function () use ($room, $actor, $action, $ip) {
+                    $token = RoomQrToken::query()->create([
+                        'hotel_id' => $room->hotel_id,
+                        'room_id' => $room->id,
+                        'public_code' => bin2hex(random_bytes(24)),
+                        'status' => QrTokenStatus::Active,
+                    ]);
 
-        AuditLogger::record($actor, $action, $token, ['room_id' => $room->id], $ip, $room->hotel_id);
+                    AuditLogger::record(
+                        $actor,
+                        $action,
+                        $token,
+                        ['room_id' => $room->id],
+                        $ip,
+                        $room->hotel_id
+                    );
 
-        return $token;
+                    return $token;
+                });
+            } catch (QueryException $exception) {
+                $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+                if ($sqlState !== '23505') {
+                    throw $exception;
+                }
+
+                $existing = $room->activeQr()->first();
+                if ($existing instanceof RoomQrToken) {
+                    return $existing;
+                }
+            }
+        }
+
+        throw new RuntimeException('Could not allocate a unique room code.');
     }
 
-    private function revokeActive(Room $room, User $actor, ?string $ip, bool $auditWhenMissing): void
-    {
-        $active = $room->qrTokens()->where('status', QrTokenStatus::Active->value)->get();
+    private function revokeActive(
+        Room $room,
+        User $actor,
+        ?string $ip,
+        bool $auditWhenMissing
+    ): void {
+        $active = $room->qrTokens()
+            ->where('status', QrTokenStatus::Active->value)
+            ->get();
+
         foreach ($active as $token) {
             $token->forceFill([
                 'status' => QrTokenStatus::Revoked,
                 'revoked_at' => now(),
             ])->save();
-            AuditLogger::record($actor, 'qr.revoked', $token, ['room_id' => $room->id], $ip, $room->hotel_id);
+
+            AuditLogger::record(
+                $actor,
+                'qr.revoked',
+                $token,
+                ['room_id' => $room->id],
+                $ip,
+                $room->hotel_id
+            );
         }
 
         if ($active->isEmpty() && $auditWhenMissing) {
-            AuditLogger::record($actor, 'qr.revoke_noop', $room, [], $ip, $room->hotel_id);
+            AuditLogger::record(
+                $actor,
+                'qr.revoke_noop',
+                $room,
+                [],
+                $ip,
+                $room->hotel_id
+            );
         }
     }
 }

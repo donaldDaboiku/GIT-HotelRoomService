@@ -2,12 +2,14 @@ export class ApiError extends Error {
   status: number
   errors?: Record<string, string[]>
   payload?: { reference?: string }
+  code?: string
 
-  constructor(status: number, message: string, errors?: Record<string, string[]>, payload?: { reference?: string }) {
+  constructor(status: number, message: string, errors?: Record<string, string[]>, payload?: { reference?: string }, code?: string) {
     super(message)
     this.status = status
     this.errors = errors
     this.payload = payload
+    this.code = code
   }
 }
 
@@ -32,9 +34,12 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     if (!response.ok) throw new ApiError(response.status, 'The server could not complete that request.')
     return undefined as T
   }
-  const body = await response.json() as { message?: string; errors?: Record<string, string[]>; data?: { reference?: string } }
+  const body = await response.json() as { message?: string; errors?: Record<string, string[]>; data?: { reference?: string }; code?: string }
   if (!response.ok) {
-    throw new ApiError(response.status, body.message ?? 'Request failed', body.errors, body.data)
+    if (options.guest && response.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('git:guest-expired'))
+    }
+    throw new ApiError(response.status, body.message ?? 'Request failed', body.errors, body.data, body.code)
   }
   return body as T
 }

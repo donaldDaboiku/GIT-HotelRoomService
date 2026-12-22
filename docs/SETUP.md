@@ -75,7 +75,9 @@ cd web && npm test && npx tsc -b
 
 ## Troubleshooting
 
-- Guest page says the room link was not found: the QR token is revoked, the room or hotel is inactive, or `FRONTEND_URL` does not match the site you opened.
+- Guest page says the QR is not valid: the hotel or room public code is unknown, or `FRONTEND_URL` does not match the site you opened.
+- Guest page says the QR is no longer active: the token was revoked or reissued, or the room or hotel is inactive.
+- Guest page asks to scan again: the guest session expired or staff ended sessions for that room.
 - Staff sign-in says the hotel is not active: a platform administrator suspended it.
 - Images 404: run `php artisan storage:link`.
 - Port 5432 password prompt: that is the other PostgreSQL service. Point `DB_PORT` at 5433 or the Docker mapping.

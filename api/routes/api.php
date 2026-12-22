@@ -71,9 +71,14 @@ Route::prefix('v1')->group(function () {
         Route::patch('settings', [AdminHotelController::class, 'settings']);
         Route::get('rooms', [AdminRoomController::class, 'index']);
         Route::post('rooms', [AdminRoomController::class, 'store']);
+        Route::post('rooms/qr-codes/generate', [AdminRoomController::class, 'bulkIssue']);
+        Route::get('rooms/qr-codes.zip', [AdminRoomController::class, 'bulkZip']);
+        Route::get('rooms/{room}', [AdminRoomController::class, 'show']);
         Route::patch('rooms/{room}', [AdminRoomController::class, 'update']);
         Route::get('rooms/{room}/history', [AdminRoomController::class, 'history']);
+        Route::get('rooms/{room}/qr-history', [AdminRoomController::class, 'qrHistory']);
         Route::post('rooms/{room}/qr-code', [AdminRoomController::class, 'qrAction']);
+        Route::post('rooms/{room}/sessions/revoke', [AdminRoomController::class, 'revokeSessions']);
         Route::get('rooms/{room}/qr-code.svg', [AdminRoomController::class, 'svg']);
         Route::get('rooms/{room}/qr-code.png', [AdminRoomController::class, 'png']);
         Route::get('service-categories', [AdminCatalogController::class, 'serviceCategories']);

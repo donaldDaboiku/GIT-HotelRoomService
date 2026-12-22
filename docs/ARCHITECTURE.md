@@ -15,8 +15,8 @@ The browser never talks to PostgreSQL. All prices, totals, status changes, and p
 ## Request flow
 
 1. An administrator creates a hotel, rooms, services, and menu items.
-2. Each active room has one active unguessable QR token. The printed code opens `/h/{hotelPublicCode}/r/{roomPublicCode}` on the web app.
-3. The web app exchanges that pair for an opaque guest session token (SHA-256 hash stored, raw token returned once).
+2. Each active room has one active unguessable QR token. The printed code opens `/h/{hotelPublicCode}/r/{roomPublicCode}` on the web app. Reissuing or revoking that token ends the room’s guest sessions. Details are in [QR.md](QR.md).
+3. The web app exchanges that pair for an opaque guest session token (SHA-256 hash stored, raw token returned once). Sessions expire and can be revoked.
 4. Guests submit housekeeping, maintenance, or food orders. The API loads prices and writes the request, line items, and the first status history row in one database transaction.
 5. Staff sign in with Sanctum. They only receive rows for their hotel, role, and department.
 6. Status changes go through an allow-list. Each change stores the staff user and a timestamp.

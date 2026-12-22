@@ -26,7 +26,7 @@ class GuestSessionController extends Controller
         $hotel = Hotel::query()->where('public_code', strtolower($data['hotel_code']))->first();
         $roomCode = strtolower($data['room_code']);
         if ($hotel === null || $hotel->status !== HotelStatus::Active) {
-            abort(404, 'Room link not found.');
+            abort(response()->json(['message' => 'Room link not found.', 'code' => 'qr_invalid'], 404));
         }
 
         $qr = RoomQrToken::query()
@@ -36,24 +36,25 @@ class GuestSessionController extends Controller
             ->first();
 
         if ($qr === null) {
-            abort(404, 'Room link not found.');
+            abort(response()->json(['message' => 'Room link not found.', 'code' => 'qr_invalid'], 404));
         }
         if ($qr->status !== QrTokenStatus::Active || ! $qr->room->is_active) {
-            abort(404, 'This room link is no longer active.');
+            abort(response()->json(['message' => 'This room link is no longer active.', 'code' => 'qr_revoked'], 404));
         }
 
         $plain = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $expires = now()->addDays(max(1, (int) config('hotel.guest_session_days')));
         GuestAccessToken::query()->create([
             'hotel_id' => $hotel->id,
             'room_id' => $qr->room_id,
             'token_hash' => hash('sha256', $plain),
-            'expires_at' => now()->addDays(max(1, (int) config('hotel.guest_session_days'))),
+            'expires_at' => $expires,
         ]);
 
         return response()->json([
             'data' => [
                 'token' => $plain,
-                'expires_at' => now()->addDays(max(1, (int) config('hotel.guest_session_days')))->toIso8601String(),
+                'expires_at' => $expires->toIso8601String(),
                 ...GuestView::place($hotel, $qr->room),
             ],
         ], 201);

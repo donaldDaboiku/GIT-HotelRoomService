@@ -8,7 +8,7 @@ Stack inspected: React 19 + TypeScript + Vite 8 in `web/`, Laravel 13 REST API i
 
 **NOT READY FOR PRODUCTION**
 
-The application code for guest ordering, staff workflow, hotel isolation, and PostgreSQL startup is in place. On 17 October 2026 a clean PostgreSQL database was booted with `APP_ENV=production`, `APP_DEBUG=false`, and the existing application key. Migrations, the health check, a backup restore, and a migration rollback were executed against that database. The public Render service was not deployed from this machine: the Render CLI and API key are not available here.
+The application code for guest ordering, staff workflow, hotel isolation, and PostgreSQL startup is in place. On 17 October 2026 a clean PostgreSQL database was booted with `APP_ENV=production`, `APP_DEBUG=false`, and the existing application key. Migrations, the health check, a backup restore, and a migration rollback were executed against that database. The production host is now Namecheap, not Render. That Namecheap account has not been deployed from this machine.
 
 ## What was inspected
 
@@ -22,7 +22,7 @@ The application code for guest ordering, staff workflow, hotel isolation, and Po
 | ID | Severity | Where | Evidence | Impact | Fix | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | PR-01 | High | `api/database/database.sqlite` tracked on `origin/main` | `git ls-files` previously listed the file. Working tree now stages its removal. | A local database file is in git history and the current remote commit. | Stop tracking it. Ignore `*.sqlite*`. Keep it out of the Docker build. | `git status` shows the deletion staged. Not pushed. |
-| PR-02 | High | Render service | Last known deploy migrated SQLite and failed on `ADD CONSTRAINT`. | The public site does not start until Postgres and `APP_KEY` are set on Render. | `docker/start.sh` now exits when `DB_URL` or `APP_KEY` is missing. Local production boot against PostgreSQL passed. | Health returned 200 on a clean database. Render itself was not redeployed. |
+| PR-02 | High | Namecheap host | The previous public deploy target was Render. That config has been removed. | The live site is not up until Namecheap has PHP, PostgreSQL, `.env`, and SSL. | `docs/DEPLOYMENT.md` describes the cPanel steps. `api/public/.htaccess` serves the React app and sends `/api` to Laravel. | Not run on Namecheap. Local health check passed on 17 October 2026. |
 | PR-03 | High | `web/src/api/client.ts`, guest layout | Staff bearer tokens and guest tokens are stored in `localStorage`. | A script injection on the site can read those tokens. | Content security policy on the pages. Cookie migration was not done; it would replace the current bearer design. | Header test on `/api/v1/health`. Browser login still uses the existing token storage. |
 | PR-04 | Medium | `web/src/admin/PrintPage.tsx` | The print page inserted the QR SVG with `dangerouslySetInnerHTML`. | Markup from the SVG response could run in the page. | Render the SVG as an image blob. | Browser: room 101 print card shows the QR image. |
 | PR-05 | Medium | API and nginx | API responses had no content security policy or HSTS. | Clickjacking and missing transport policy on the public site. | Headers added in `SecurityHeaders` and `docker/nginx.conf`. | `GET /api/v1/health` returned `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`. HSTS on Render was not observed. |
@@ -64,7 +64,7 @@ The application code for guest ordering, staff workflow, hotel isolation, and Po
 | Guest and staff workflows | Staff login and QR print verified in the browser. Guest ordering was not repeated in this pass; the existing feature tests cover submission, totals, and privacy. |
 | No hardcoded production secrets | `.env.example` uses placeholders. Local demo values are labeled local-only. |
 | Production mode, health, backup restore, rollback | Passed on local PostgreSQL 18.2. See `docs/TEST_REPORT.md`. |
-| HTTPS and a Render redeploy | Not run. This machine has no Render credentials. |
+| HTTPS and a Namecheap deploy | Not run. This machine has no Namecheap login. |
 | Dependency advisories | Composer and npm audits reported none. |
 
 Go/no-go: **no-go** until the blockers in `docs/SECURITY_AUDIT.md` are closed on the host and the SQLite removal is pushed.

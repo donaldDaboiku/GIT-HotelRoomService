@@ -46,7 +46,7 @@ Date: 17 October 2026. PostgreSQL 18.2 on `127.0.0.1:5433`. The application key 
 
 ## Not run
 
-- Render deploy and an HTTPS check of the public URL. No Render CLI or API key is present on this machine.
+- Namecheap deploy and an HTTPS check of the public URL. This machine has no Namecheap login.
 - A concurrent two-request race against `lockForUpdate`.
 - `npm run build` inside the Docker image on this machine. The web build command itself succeeded.
 - Email, SMS, WhatsApp, or a payment provider. Those integrations are not in the app.

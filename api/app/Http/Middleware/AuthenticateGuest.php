@@ -17,12 +17,18 @@ class AuthenticateGuest
     {
         $plain = (string) $request->header('X-Guest-Token', '');
         if (strlen($plain) < 40) {
-            abort(401, 'Guest session is missing or invalid.');
+            abort(response()->json(['message' => 'Guest session is missing or invalid.', 'code' => 'session_invalid'], 401));
         }
 
         $token = GuestAccessToken::query()->where('token_hash', hash('sha256', $plain))->first();
-        if ($token === null || $token->expires_at->isPast()) {
-            abort(401, 'Guest session is missing or invalid.');
+        if ($token === null) {
+            abort(response()->json(['message' => 'Guest session is missing or invalid.', 'code' => 'session_invalid'], 401));
+        }
+        if ($token->revoked_at !== null) {
+            abort(response()->json(['message' => 'Guest session is missing or invalid.', 'code' => 'session_revoked'], 401));
+        }
+        if ($token->expires_at->isPast()) {
+            abort(response()->json(['message' => 'Guest session is missing or invalid.', 'code' => 'session_expired'], 401));
         }
 
         $hotel = $token->hotel()->with('settings')->first();
@@ -35,7 +41,7 @@ class AuthenticateGuest
             || ! $room->is_active
             || ! $activeQr
         ) {
-            abort(404, 'This room link is no longer active.');
+            abort(response()->json(['message' => 'This room link is no longer active.', 'code' => 'qr_revoked'], 404));
         }
 
         if ($token->last_seen_at === null || $token->last_seen_at->lt(now()->subMinutes(5))) {

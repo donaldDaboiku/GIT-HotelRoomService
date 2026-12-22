@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AdminLayout } from './admin/AdminLayout'
 import { HotelPage } from './admin/HotelPage'
+import { BulkPrintPage } from './admin/BulkPrintPage'
 import { PrintPage } from './admin/PrintPage'
 import { RoomsPage } from './admin/RoomsPage'
 import { MenuAdminPage, ServicesPage } from './admin/CatalogPages'
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<HotelPage />} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="rooms/print-all" element={<BulkPrintPage />} />
             <Route path="rooms/:id/print" element={<PrintPage />} />
             <Route path="services" element={<ServicesPage />} />
             <Route path="menu" element={<MenuAdminPage />} />

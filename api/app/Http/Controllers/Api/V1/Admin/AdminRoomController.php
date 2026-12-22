@@ -7,12 +7,16 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\HotelRequest;
 use App\Models\Room;
+use App\Models\RoomQrToken;
 use App\Services\AuditLogger;
 use App\Services\QrCodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use ZipArchive;
 
 class AdminRoomController extends Controller
 {
@@ -20,32 +24,83 @@ class AdminRoomController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $rooms = Room::query()
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:80'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'qr' => ['nullable', Rule::in(['active', 'missing'])],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ]);
+
+        $query = Room::query()
             ->with('activeQr')
             ->where('hotel_id', $request->user()->hotel_id)
-            ->orderBy('number')
-            ->get();
+            ->orderBy('number');
 
-        return response()->json(['data' => $rooms->map(fn (Room $room) => $this->payload($room, $request))->values()]);
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(function ($inner) use ($like) {
+                $inner->where('number', 'ilike', $like)
+                    ->orWhere('floor', 'ilike', $like)
+                    ->orWhere('room_type', 'ilike', $like);
+            });
+        }
+        if (($filters['status'] ?? null) === 'active') {
+            $query->where('is_active', true);
+        }
+        if (($filters['status'] ?? null) === 'inactive') {
+            $query->where('is_active', false);
+        }
+        if (($filters['qr'] ?? null) === 'active') {
+            $query->whereHas('activeQr');
+        }
+        if (($filters['qr'] ?? null) === 'missing') {
+            $query->whereDoesntHave('activeQr');
+        }
+
+        $page = $query->paginate((int) ($filters['per_page'] ?? 50));
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (Room $room) => $this->payload($room, $request))->values(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
     }
 
     public function store(Request $request): JsonResponse
     {
         $data = $this->validated($request);
-        $room = Room::query()->create([
-            ...$data,
-            'hotel_id' => $request->user()->hotel_id,
-        ]);
-        $this->qr->issue($room, $request->user(), $request->ip());
-        AuditLogger::record($request->user(), 'room.created', $room, ['number' => $room->number], $request->ip(), $room->hotel_id);
+        $room = DB::transaction(function () use ($data, $request) {
+            $room = Room::query()->create([
+                ...$data,
+                'hotel_id' => $request->user()->hotel_id,
+            ]);
+            $this->qr->issue($room, $request->user(), $request->ip());
+            AuditLogger::record($request->user(), 'room.created', $room, ['number' => $room->number], $request->ip(), $room->hotel_id);
+
+            return $room;
+        });
 
         return response()->json(['data' => $this->payload($room->load('activeQr'), $request)], 201);
+    }
+
+    public function show(Request $request, int $room): JsonResponse
+    {
+        return response()->json(['data' => $this->payload($this->room($request, $room)->load('activeQr'), $request)]);
     }
 
     public function update(Request $request, int $room): JsonResponse
     {
         $model = $this->room($request, $room);
+        $wasActive = (bool) $model->is_active;
         $model->fill($this->validated($request, $model->id))->save();
+        if ($wasActive && ! $model->is_active) {
+            $this->qr->revokeSessions($model);
+        }
         AuditLogger::record($request->user(), 'room.updated', $model, [], $request->ip(), $model->hotel_id);
 
         return response()->json(['data' => $this->payload($model->load('activeQr'), $request)]);
@@ -73,6 +128,22 @@ class AdminRoomController extends Controller
         ]);
     }
 
+    public function qrHistory(Request $request, int $room): JsonResponse
+    {
+        $model = $this->room($request, $room);
+        $rows = $model->qrTokens()->latest('id')->get();
+
+        return response()->json([
+            'data' => $rows->map(fn (RoomQrToken $token) => [
+                'id' => $token->id,
+                'status' => $token->status->value,
+                'public_code' => $token->public_code,
+                'created_at' => $token->created_at?->toIso8601String(),
+                'revoked_at' => $token->revoked_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
     public function qrAction(Request $request, int $room): JsonResponse
     {
         $data = $request->validate(['action' => ['required', Rule::in(['issue', 'revoke', 'reissue'])]]);
@@ -84,6 +155,92 @@ class AdminRoomController extends Controller
         };
 
         return response()->json(['data' => $this->payload($model->refresh()->load('activeQr'), $request)]);
+    }
+
+    public function revokeSessions(Request $request, int $room): JsonResponse
+    {
+        $model = $this->room($request, $room);
+        $this->qr->revokeSessions($model);
+        AuditLogger::record($request->user(), 'guest.sessions_revoked', $model, ['room_id' => $model->id], $request->ip(), $model->hotel_id);
+
+        return response()->json(['data' => ['revoked' => true]]);
+    }
+
+    public function bulkIssue(Request $request): JsonResponse
+    {
+        $hotelId = $request->user()->hotel_id;
+        $rooms = Room::query()
+            ->where('hotel_id', $hotelId)
+            ->whereDoesntHave('activeQr')
+            ->orderBy('id')
+            ->limit(200)
+            ->get();
+
+        $issued = 0;
+        foreach ($rooms as $room) {
+            $this->qr->issue($room, $request->user(), $request->ip());
+            $issued++;
+        }
+
+        $remaining = Room::query()
+            ->where('hotel_id', $hotelId)
+            ->whereDoesntHave('activeQr')
+            ->count();
+
+        return response()->json([
+            'data' => [
+                'issued' => $issued,
+                'remaining' => $remaining,
+            ],
+        ]);
+    }
+
+    public function bulkZip(Request $request): BinaryFileResponse|JsonResponse
+    {
+        $rooms = Room::query()
+            ->with(['activeQr', 'hotel'])
+            ->where('hotel_id', $request->user()->hotel_id)
+            ->whereHas('activeQr')
+            ->orderBy('number')
+            ->get();
+
+        if ($rooms->isEmpty()) {
+            return response()->json(['message' => 'No rooms have an active QR code.'], 404);
+        }
+        if ($rooms->count() > 250) {
+            return response()->json(['message' => 'Download at most 250 room QR codes at a time.'], 422);
+        }
+        if (! class_exists(ZipArchive::class)) {
+            return response()->json(['message' => 'ZIP downloads are not available on this server.'], 503);
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'qrzip');
+        if ($path === false) {
+            return response()->json(['message' => 'Could not prepare the QR download.'], 500);
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
+            @unlink($path);
+
+            return response()->json(['message' => 'Could not prepare the QR download.'], 500);
+        }
+
+        foreach ($rooms as $room) {
+            $token = $room->activeQr;
+            if ($token === null || $room->hotel === null) {
+                continue;
+            }
+            $zip->addFromString(
+                'room-'.$this->safeName($room->number).'.png',
+                $this->qr->png($this->qr->url($room->hotel, $token)),
+            );
+        }
+        $zip->close();
+
+        return response()->download($path, 'room-qr-codes.zip', [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
     }
 
     public function svg(Request $request, int $room): Response
@@ -103,7 +260,7 @@ class AdminRoomController extends Controller
 
         return response($png, 200, [
             'Content-Type' => 'image/png',
-            'Content-Disposition' => 'attachment; filename="room-'.$model->number.'.png"',
+            'Content-Disposition' => 'attachment; filename="room-'.$this->safeName($model->number).'.png"',
         ]);
     }
 
@@ -152,7 +309,15 @@ class AdminRoomController extends Controller
             'qr' => $token === null ? null : [
                 'public_code' => $token->public_code,
                 'url' => $this->qr->url($hotel, $token),
+                'status' => $token->status->value,
             ],
         ];
+    }
+
+    private function safeName(string $number): string
+    {
+        $safe = preg_replace('/[^A-Za-z0-9._-]+/', '-', $number) ?? 'room';
+
+        return trim($safe, '-') !== '' ? trim($safe, '-') : 'room';
     }
 }

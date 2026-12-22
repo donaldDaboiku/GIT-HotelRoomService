@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\QrTokenStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\GuestAccessToken;
 use App\Models\HotelRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -298,6 +299,44 @@ class HotelOperationsTest extends TestCase
         $this->withHeader('X-Guest-Token', $token)->postJson('/api/v1/guest/requests/'.$reference.'/feedback', [
             'rating' => 3,
         ])->assertStatus(409);
+    }
+
+    public function test_request_lists_are_paged(): void
+    {
+        $world = Scenario::make('pages');
+        $guest = $this->guest($world);
+        $token = GuestAccessToken::query()->where('token_hash', hash('sha256', $guest))->firstOrFail();
+        for ($i = 0; $i < 21; $i++) {
+            HotelRequest::query()->create([
+                'hotel_id' => $world->hotel->id,
+                'room_id' => $world->room->id,
+                'department_id' => $world->housekeeping->department_id,
+                'guest_access_token_id' => $token->id,
+                'type' => 'service',
+                'reference' => HotelRequest::newReference(),
+                'status' => 'submitted',
+                'currency' => 'NGN',
+                'submitted_at' => now()->subMinutes($i),
+            ]);
+        }
+
+        $staff = $world->reception->createToken('desk')->plainTextToken;
+        $this->withToken($staff)->getJson('/api/v1/staff/requests')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonPath('meta.total', 21)
+            ->assertJsonCount(20, 'data');
+        $this->withToken($staff)->getJson('/api/v1/staff/requests?page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withHeader('X-Guest-Token', $guest)->getJson('/api/v1/guest/requests')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 21)
+            ->assertJsonCount(20, 'data');
+        $this->withHeader('X-Guest-Token', $guest)->getJson('/api/v1/guest/requests?page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     public function test_api_sets_security_headers(): void

@@ -29,11 +29,18 @@ export function RequestsPage() {
   const { hotelCode = '', roomCode = '' } = useParams()
   const { token, place } = useGuest()
   const [rows, setRows] = useState<GuestRequest[]>([])
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
   const [error, setError] = useState<unknown>(null)
 
   useEffect(() => {
-    api<{ data: GuestRequest[] }>('/guest/requests', { token, guest: true }).then((body) => setRows(body.data)).catch(setError)
-  }, [token])
+    api<{ data: GuestRequest[]; meta: { last_page: number } }>(`/guest/requests?page=${page}`, { token, guest: true })
+      .then((body) => {
+        setRows(body.data)
+        setLastPage(body.meta.last_page)
+      })
+      .catch(setError)
+  }, [token, page])
 
   return (
     <div className="stack">
@@ -49,6 +56,13 @@ export function RequestsPage() {
           <p className="muted">{formatWhen(row.submitted_at, place.hotel.timezone)}</p>
         </Link>
       ))}
+      {lastPage > 1 ? (
+        <div className="actions">
+          <button className="btn" type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
+          <span className="muted">Page {page} of {lastPage}</span>
+          <button className="btn" type="button" disabled={page >= lastPage} onClick={() => setPage((current) => current + 1)}>Next</button>
+        </div>
+      ) : null}
     </div>
   )
 }

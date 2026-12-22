@@ -1,52 +1,23 @@
 # Deployment
 
-## Render
+The production host is Namecheap shared hosting with cPanel. Do not use Render. `render.yaml` is not part of this project.
 
-The guest site and the API are one Docker service. Do not use `npm run dev` or a build command of `yarn`. Those look for a `package.json` in the repository root, and this project does not have one.
+This app needs PHP 8.3 or newer and PostgreSQL. On Namecheap, PostgreSQL is included on **Stellar Plus** and **Stellar Business**. The entry Stellar plan does not include PostgreSQL. Namecheap currently lists shared PostgreSQL as 10.23. This project is developed against PostgreSQL 16 and newer. If `php artisan migrate --force` fails on 10.23, move the database to a Namecheap VPS running PostgreSQL 16 or newer. Do not switch the app to MySQL.
 
-1. Commit and push `Dockerfile`, `docker/`, and `render.yaml`.
-2. In the Render service, set **Language / Runtime** to **Docker**.
-3. Set **Dockerfile Path** to `./Dockerfile` and **Docker Build Context Directory** to `.` (the repository root).
-4. Clear the custom **Build Command** and **Start Command**. Docker uses the command in the image.
-5. Add a PostgreSQL database in the same region and connect it to this service. Render then sets `DATABASE_URL`. The container uses that value. Without it, production startup stops instead of migrating a local SQLite file.
-6. Set these environment variables:
+Build the React app on your computer. Upload the built files. Shared hosting does not need Docker, nginx, or `npm run dev`.
 
-| Variable | Value |
-| --- | --- |
-| `APP_ENV` | `production` |
-| `APP_DEBUG` | `false` |
-| `APP_KEY` | output of `php artisan key:generate --show` on your machine |
-| `DB_CONNECTION` | `pgsql` (the container sets this itself) |
-| `DATABASE_URL` | Set automatically when the Postgres database is connected |
-| `CACHE_STORE` | `file` |
-| `SESSION_DRIVER` | `file` |
-| `QUEUE_CONNECTION` | `sync` |
+## What to upload
 
-`APP_URL`, `FRONTEND_URL`, and `CORS_ALLOWED_ORIGINS` are set from Render’s public URL when the container starts. QR codes use that URL.
+Keep the Laravel app outside the public web root.
 
-The container refuses to start when `DATABASE_URL` or `APP_KEY` is empty. Generate the key on your machine with `php artisan key:generate --show` inside `api/`, paste it into the Render environment, and do not commit it.
+```text
+/home/USERNAME/git-hotel/          Laravel app (api/), including .env and vendor
+/home/USERNAME/git-hotel/public/   document root, plus the React build
+```
 
-The first deploy migrates the database. It does not load the demo hotel. To load the demo once, open the Render shell in the service and run `php artisan db:seed` after setting `SEED_PASSWORD`. Remove that password afterward.
+If the plan will not change the document root away from `public_html`, put the Laravel app in `/home/USERNAME/git-hotel` and copy `api/public` into `public_html`. Then change the two paths in `public_html/index.php` from `__DIR__.'/../'` to the absolute path of `/home/USERNAME/git-hotel/`. Never put `.env`, `vendor`, or `storage/app/private` inside `public_html`.
 
-Health check: `GET /api/v1/health`.
-
-## Other hosts
-
-The API and the web app can still be deployed separately. PostgreSQL is not exposed to the browser.
-
-## API
-
-1. Install PHP 8.4 with `pdo_pgsql`, `gd`, and `fileinfo`.
-2. Set `APP_ENV=production`, `APP_DEBUG=false`, and a new `APP_KEY`.
-3. Set `APP_URL`, `FRONTEND_URL`, and `CORS_ALLOWED_ORIGINS` to the public HTTPS origins.
-4. Point `DB_*` at the production database. Do not reuse `git_local_dev`.
-5. Run `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, and `php artisan storage:link`.
-6. Serve `api/public` through PHP-FPM or another FastCGI host. Do not expose `storage/app/private`. The local disk has `serve` set to false so Laravel will not publish private uploads.
-7. Run `php artisan config:cache` and `php artisan view:cache` after the environment is final. Do not run `php artisan route:cache`: `routes/web.php` still uses a closure, and the cache command refuses that file. The Docker start script follows the same rule.
-
-Seed the demo hotel only on a non-production database.
-
-## Web
+## On your computer
 
 ```bash
 cd web
@@ -54,19 +25,75 @@ npm ci
 npm run build
 ```
 
-Publish `web/dist`. If the API is on another origin, set `VITE_API_URL` to that origin before the build, for example `https://api.example.com`. Same-origin hosting can keep it empty and reverse-proxy `/api` and `/storage` to Laravel.
+Copy everything inside `web/dist` into `api/public`. Keep `api/public/index.php` and `api/public/.htaccess`. The build adds `index.html` and `assets/`.
 
-QR codes use `FRONTEND_URL`. Reprint room cards after that value changes, or reissue the codes so the printed URL matches the live site.
+Leave `VITE_API_URL` empty. The browser then calls `/api/v1` on the same domain.
+
+## On Namecheap
+
+1. In cPanel, select PHP 8.4. Enable `pdo_pgsql`, `pgsql`, `gd`, `fileinfo`, `mbstring`, `openssl`, and `zip` if any of those are off. `gd` is required for QR PNG downloads. `zip` is required for bulk QR downloads.
+2. Create a PostgreSQL database and a user in cPanel. Grant that user access to that database only. cPanel prefixes both names with the account name.
+3. Upload the `api` folder to `/home/USERNAME/git-hotel`.
+4. Enable SSH in cPanel if it is off, then from the SSH terminal:
+
+```bash
+cd ~/git-hotel
+composer install --no-dev --optimize-autoloader
+cp .env.example .env
+php artisan key:generate
+```
+
+5. Edit `.env`:
+
+| Variable | Value |
+| --- | --- |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_URL` | `https://your-domain.example` |
+| `FRONTEND_URL` | `https://your-domain.example` |
+| `CORS_ALLOWED_ORIGINS` | `https://your-domain.example` |
+| `DB_CONNECTION` | `pgsql` |
+| `DB_HOST` | `localhost` |
+| `DB_PORT` | `5432` |
+| `DB_DATABASE` | the cPanel PostgreSQL database name |
+| `DB_USERNAME` | the cPanel PostgreSQL user |
+| `DB_PASSWORD` | the password you set in cPanel |
+| `CACHE_STORE` | `file` |
+| `SESSION_DRIVER` | `file` |
+| `QUEUE_CONNECTION` | `sync` |
+
+Do not use the local password `git_local_dev`. Do not commit `.env`.
+
+6. Point the domain document root at `git-hotel/public`, or copy `public` into `public_html` as described above.
+7. Turn on SSL in cPanel and wait until `https://your-domain.example` loads. `.htaccess` redirects HTTP to HTTPS.
+8. Run:
+
+```bash
+php artisan migrate --force
+php artisan storage:link
+php artisan config:cache
+php artisan view:cache
+php artisan route:cache
+```
+
+`storage` and `bootstrap/cache` must be writable by the web user. `php artisan storage:link` must succeed, otherwise hotel logos and menu images return 404.
+
+9. Open `https://your-domain.example/api/v1/health`. The response must be `{"data":{"status":"ok","database":"ok"}}`.
+10. Open `https://your-domain.example/staff/login` and confirm the staff sign-in page loads. A refresh on that URL must still show the page, not a 404.
+
+Do not seed the demo hotel on the live database. Create the platform administrator yourself, then create each hotel from the platform screen.
+
+QR codes use `FRONTEND_URL`. After the domain is live, print the room cards from the hotel administrator screen. An old localhost link will not open the live room.
 
 ## Production checks
 
-- HTTPS on both origins.
+- HTTPS is on and HTTP redirects to it.
 - `APP_DEBUG=false`.
-- Database role limited to the application database.
-- Private attachment disk is not web-accessible.
-- No `.env` file in the published tree.
-- Online payment remains off until a provider is configured. The settings endpoint rejects `allow_online_payment: true`.
-- Email, SMS, and WhatsApp preferences are stored only. The app does not claim those messages were sent.
+- The PostgreSQL user can use only this database.
+- `storage/app/private` is outside the document root.
+- No `.env` file is inside the document root.
+- Online payment stays off. The settings endpoint rejects `allow_online_payment: true`.
+- Email, SMS, and WhatsApp preferences are stored only. The app does not send those messages.
 
 ## Health
 
@@ -74,10 +101,8 @@ QR codes use `FRONTEND_URL`. Reprint room cards after that value changes, or rei
 
 ## Security headers
 
-The API middleware sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and a tight `Content-Security-Policy` on JSON responses. `Strict-Transport-Security` is added only when the request is HTTPS.
+Apache and LiteSpeed read `api/public/.htaccess`. That file sets the browser security headers, including the content security policy for the React app, and HSTS when the request is HTTPS. The API also sets its own headers on JSON responses.
 
-The Docker nginx config sets the same browser headers on the guest site and staff pages. Its content security policy allows the page, blob QR images, and the Google fonts linked from `web/index.html`. HSTS is sent only when the proxy sets `X-Forwarded-Proto: https`.
+## Backups
 
-## What is still a host task
-
-Connecting Render Postgres, setting `APP_KEY`, taking a backup, and confirming rollback are done in the host dashboard. They are not completed by this repository. See `docs/PRODUCTION_READINESS_AUDIT.md` for the go/no-go decision.
+Use the cPanel backup tool for the account, and also take a PostgreSQL dump as described in `docs/BACKUP.md`. A file backup without the database does not restore requests or rooms.

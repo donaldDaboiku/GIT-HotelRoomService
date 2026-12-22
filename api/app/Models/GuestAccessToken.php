@@ -13,7 +13,7 @@ class GuestAccessToken extends Model
 {
     use BelongsToHotel;
 
-    protected $fillable = ['hotel_id', 'room_id', 'token_hash', 'expires_at', 'last_seen_at'];
+    protected $fillable = ['hotel_id', 'room_id', 'token_hash', 'expires_at', 'last_seen_at', 'revoked_at'];
 
     protected $hidden = ['token_hash'];
 
@@ -22,6 +22,7 @@ class GuestAccessToken extends Model
         return [
             'expires_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'revoked_at' => 'datetime',
         ];
     }
 
