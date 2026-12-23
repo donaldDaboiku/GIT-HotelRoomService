@@ -5,9 +5,20 @@ if [ -n "${DATABASE_URL:-}" ] && [ -z "${DB_URL:-}" ]; then
     export DB_URL="$DATABASE_URL"
 fi
 export DB_CONNECTION=mysql
-if [ -z "${DB_URL:-}" ] && [ -z "${DB_DATABASE:-}" ]; then
-    echo "MySQL is required. Set DB_DATABASE or DB_URL before starting the container."
-    exit 1
+if [ -z "${DB_URL:-}" ]; then
+    missing=""
+    [ -z "${DB_HOST:-}" ] && missing="$missing DB_HOST"
+    [ -z "${DB_PORT:-}" ] && missing="$missing DB_PORT"
+    [ -z "${DB_DATABASE:-}" ] && missing="$missing DB_DATABASE"
+    [ -z "${DB_USERNAME:-}" ] && missing="$missing DB_USERNAME"
+    if [ -z "${DB_PASSWORD+x}" ]; then
+        missing="$missing DB_PASSWORD"
+    fi
+    if [ -n "$missing" ]; then
+        echo "MySQL is required. Set DB_URL, or set DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, and DB_PASSWORD."
+        echo "Missing:$missing"
+        exit 1
+    fi
 fi
 case "${APP_KEY:-}" in
     ""|base64:)
