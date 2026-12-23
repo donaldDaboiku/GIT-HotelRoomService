@@ -236,9 +236,12 @@ final class QrCodeService
         $current = '';
         foreach ($words as $word) {
             $trial = $current === '' ? $word : $current.' '.$word;
-            $width = $font !== null
-                ? abs((imagettfbbox($size, 0, $font, $trial)[2] ?? 0) - (imagettfbbox($size, 0, $font, $trial)[0] ?? 0))
-                : imagefontwidth(5) * strlen($trial);
+            if ($font !== null) {
+                $box = imagettfbbox($size, 0, $font, $trial);
+                $width = abs(($box[2] ?? 0) - ($box[0] ?? 0));
+            } else {
+                $width = imagefontwidth(5) * strlen($trial);
+            }
             if ($current !== '' && $width > $maxWidth) {
                 $lines[] = $current;
                 $current = $word;

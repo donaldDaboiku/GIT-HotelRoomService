@@ -20,6 +20,7 @@ use App\Services\HotelProvisioner;
 use App\Services\QrCodeService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class DemoSeeder extends Seeder
 {
@@ -211,9 +212,15 @@ class DemoSeeder extends Seeder
             imagestring($image, 5, 120, 210, $mark, $cream);
         }
         ob_start();
-        imagepng($image);
-        Storage::disk('public')->put($path, (string) ob_get_clean());
+        $encoded = imagepng($image);
+        $png = ob_get_clean();
         imagedestroy($image);
+
+        if ($encoded !== true || ! is_string($png) || ! str_starts_with($png, "\x89PNG")) {
+            throw new RuntimeException('Could not write the demo hotel logo.');
+        }
+
+        Storage::disk('public')->put($path, $png);
         $hotel->forceFill(['logo_path' => $path])->save();
     }
 }

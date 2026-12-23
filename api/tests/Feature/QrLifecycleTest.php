@@ -208,7 +208,10 @@ class QrLifecycleTest extends TestCase
             ->assertJsonPath('data.issued', 1);
         $this->assertNotNull($missing->fresh()->activeQr);
 
-        $world->hotel->forceFill(['address' => '12 Marina Road, Lagos'])->save();
+        $world->hotel->forceFill([
+            'name' => 'Aurora Suites Lagos Waterfront Conference Hotel',
+            'address' => '12 Marina Road, Victoria Island, Lagos, Nigeria',
+        ])->save();
         $png = $this->withToken($admin)->get('/api/v1/admin/rooms/'.$world->room->id.'/qr-code.png')->assertOk();
         $this->assertStringStartsWith("\x89PNG", $png->getContent());
         $size = getimagesizefromstring($png->getContent());
