@@ -45,8 +45,9 @@ class AdminReportController extends Controller
                 ->with(['room', 'feedback'])
                 ->where('hotel_id', $hotel->id)
                 ->whereBetween('submitted_at', [$start, $end])
+                ->orderBy('submitted_at')
                 ->orderBy('id')
-                ->chunkById(200, function ($rows) use ($out) {
+                ->chunk(200, function ($rows) use ($out) {
                     foreach ($rows as $row) {
                         $value = (int) $row->total_minor;
                         fputcsv($out, [

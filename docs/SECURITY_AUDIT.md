@@ -24,6 +24,10 @@ Date: 16 October 2026. Method: code review of authentication, tenant scope, uplo
 - Status and assignment writes lock the request row and check the status again inside the transaction.
 - `api/database/database.sqlite` is staged for removal and ignored. It is also listed in `.dockerignore`.
 
+## 23 December 2026 dependency update
+
+`composer audit` reported advisories in Laravel 13.36.0, Symfony, Guzzle, Carbon, and dotenv. `npm audit` reported a critical Vite development-server issue plus high React Router, undici, and parse5 issues. `composer update --with-all-dependencies` and `npm audit fix` cleared both reports. The follow-up test suite passed. This does not close the host items below.
+
 ## Unresolved issues
 
 1. **Namecheap is not deployed yet.** Locally, production mode booted on a clean PostgreSQL database with the real application key, and `/api/v1/health` returned 200. The live Namecheap account still needs PHP 8.4, PostgreSQL, `.env`, migrations, SSL, and a check of `https://your-domain/api/v1/health`. Shared PostgreSQL 10.23 has not been tested.

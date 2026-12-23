@@ -269,6 +269,34 @@ class HotelOperationsTest extends TestCase
         $filtered->assertJsonPath('data.food_payments_received_minor', 118250);
     }
 
+    public function test_csv_export_lists_requests_by_submission_time(): void
+    {
+        $world = Scenario::make('csv-order');
+        $token = $this->guest($world);
+        $later = $this->withHeader('X-Guest-Token', $token)->postJson('/api/v1/guest/requests', [
+            'type' => 'service',
+            'service_id' => $world->towels->id,
+            'quantity' => 1,
+            'guest_note' => 'later id',
+        ])->assertCreated()->json('data.reference');
+        $earlier = $this->withHeader('X-Guest-Token', $token)->postJson('/api/v1/guest/requests', [
+            'type' => 'service',
+            'service_id' => $world->towels->id,
+            'quantity' => 2,
+            'guest_note' => 'earlier time',
+        ])->assertCreated()->json('data.reference');
+
+        HotelRequest::query()->where('reference', $later)->update(['submitted_at' => now()->subHour()]);
+        HotelRequest::query()->where('reference', $earlier)->update(['submitted_at' => now()->subHours(2)]);
+
+        $csv = $this->withToken($world->admin->createToken('t')->plainTextToken)
+            ->get('/api/v1/admin/reports/requests.csv')
+            ->assertOk()
+            ->streamedContent();
+
+        $this->assertTrue(strpos($csv, $earlier) < strpos($csv, $later));
+    }
+
     public function test_feedback_is_allowed_once_after_completion(): void
     {
         $world = Scenario::make('feedback');

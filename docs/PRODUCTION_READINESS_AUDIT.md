@@ -8,6 +8,8 @@ Stack inspected: React 19 + TypeScript + Vite 8 in `web/`, Laravel 13 REST API i
 
 **NOT READY FOR PRODUCTION**
 
+Update: 23 December 2026. Dependency advisories found on that date were cleared by updating Laravel to 13.49.0 and the locked frontend packages (React Router 7.18.8, Vite 8.4.5, Vitest 4.1.12). Tests, a production boot, and a local backup restore passed. See `docs/TEST_REPORT.md`. The Namecheap host, HTTPS, and a real phone scan of a printed QR card are still unverified.
+
 The application code for guest ordering, staff workflow, hotel isolation, and PostgreSQL startup is in place. On 17 October 2026 a clean PostgreSQL database was booted with `APP_ENV=production`, `APP_DEBUG=false`, and the existing application key. Migrations, the health check, a backup restore, and a migration rollback were executed against that database. The production host is now Namecheap, not Render. That Namecheap account has not been deployed from this machine.
 
 ## What was inspected
@@ -27,7 +29,7 @@ The application code for guest ordering, staff workflow, hotel isolation, and Po
 | PR-04 | Medium | `web/src/admin/PrintPage.tsx` | The print page inserted the QR SVG with `dangerouslySetInnerHTML`. | Markup from the SVG response could run in the page. | Render the SVG as an image blob. | Browser: room 101 print card shows the QR image. |
 | PR-05 | Medium | API and nginx | API responses had no content security policy or HSTS. | Clickjacking and missing transport policy on the public site. | Headers added in `SecurityHeaders` and `docker/nginx.conf`. | `GET /api/v1/health` returned `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`. HSTS on Render was not observed. |
 | PR-06 | Medium | `RequestWorkflow` | Status and assignment updates did not lock the request row. | Two staff updates could interleave. | `lockForUpdate()` inside the existing transactions, then re-check the status. | Existing transition and assignment tests passed after the change. A parallel race test was not added. |
-| PR-07 | Medium | `docs/DEPLOYMENT.md` | The guide told operators to run `route:cache`. | That command fails because `routes/web.php` uses a closure. | Document `config:cache` and `view:cache` only, matching `docker/start.sh`. | Not executed as a failing command in this pass. The start script already omits it. |
+| PR-07 | Closed | `api/routes/web.php` | `route:cache` used to fail on a closure. | Operators could not cache routes. | `Route::view('/', 'welcome')` is in place. `php artisan route:cache` succeeded on 23 December 2026 and the cache was cleared. | Cache command succeeded. |
 | PR-08 | Low | Password recovery | No public reset route. Hotel admins reset staff passwords in the dashboard. | Staff who forget a password need an administrator. Mail is not configured, so an email reset was not added. | Left as designed. | Login and logout tests pass. |
 | PR-09 | Low | Notifications and payments | In-app notifications only. Online payment stays off. | Guests are not emailed or charged online. | No provider was invented. | Existing order and report tests still pass. |
 
