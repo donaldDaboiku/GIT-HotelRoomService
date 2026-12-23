@@ -64,8 +64,8 @@ class StaffRequestController extends Controller
         if (! empty($data['search'])) {
             $search = str_replace(['%', '_', '\\'], ['\\%', '\\_', '\\\\'], trim($data['search']));
             $query->where(function ($inner) use ($search) {
-                $inner->where('reference', 'ilike', '%'.$search.'%')
-                    ->orWhereHas('room', fn ($room) => $room->where('number', 'ilike', '%'.$search.'%'));
+                $inner->where('reference', 'like', '%'.$search.'%')
+                    ->orWhereHas('room', fn ($room) => $room->where('number', 'like', '%'.$search.'%'));
             });
         }
 

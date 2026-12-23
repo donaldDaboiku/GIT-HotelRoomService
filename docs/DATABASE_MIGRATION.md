@@ -2,9 +2,9 @@
 
 ## Supported database
 
-PostgreSQL is the supported database. The domain migration adds `CHECK` constraints with `ALTER TABLE ... ADD CONSTRAINT`, which PostgreSQL accepts and SQLite does not. `config/database.php` defaults to `pgsql`. `docker/start.sh` sets `DB_CONNECTION=pgsql` and exits if `DB_URL` is empty.
+MySQL is the supported database. The domain migration adds `CHECK` constraints and a stored generated column for the one-active-QR rule. `config/database.php` defaults to `mysql`. `docker/start.sh` sets `DB_CONNECTION=mysql`.
 
-SQLite is not a fallback. The app expects PostgreSQL. Namecheap shared hosting provides PostgreSQL 10.23 on Stellar Plus and Stellar Business. This project is developed on PostgreSQL 16 and newer. If a migration fails on 10.23, use a VPS with PostgreSQL 16 or newer.
+SQLite is not a fallback. Use MySQL 8.0.16 or newer, or MariaDB 10.5 or newer. Namecheap shared hosting provides MySQL.
 
 ## What was validated
 
@@ -30,7 +30,7 @@ That PHPUnit run applies:
 
 ## Production steps
 
-1. Create an empty PostgreSQL database and a role that can use only that database.
+1. Create an empty MySQL database and a user that can use only that database.
 2. On Namecheap, set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` from cPanel. `DB_URL` is optional.
 3. Set `APP_KEY` before the first boot.
 4. Start the container. It runs `php artisan migrate --force`.
@@ -45,7 +45,7 @@ Do not point production at the local role `git` or the password in `.env.example
 For a database that already has hotel data:
 
 1. Stop the app so it stops writing.
-2. Restore the `pg_dump` custom archive described in `docs/BACKUP.md`.
+2. Restore the `mysqldump` file described in `docs/BACKUP.md`.
 3. Restore `storage/app/private` and `storage/app/public`.
 4. Deploy the previous image if the failure was caused by a schema change.
 

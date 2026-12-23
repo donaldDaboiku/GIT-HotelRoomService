@@ -1,14 +1,16 @@
 services:
-  postgres:
-    image: postgres:18
+  mysql:
+    image: mysql:8.4
     ports:
-      - "5433:5432"
+      - "3306:3306"
     environment:
-      POSTGRES_USER: git
-      POSTGRES_PASSWORD: git_local_dev
-      POSTGRES_DB: git_hotel
+      MYSQL_DATABASE: git_hotel
+      MYSQL_USER: git
+      MYSQL_PASSWORD: git_local_dev
+      MYSQL_ROOT_PASSWORD: git_local_dev
     volumes:
-      - git_hotel_pg:/var/lib/postgresql/data
+      - git_hotel_mysql:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
 
 volumes:
-  git_hotel_pg:
+  git_hotel_mysql:

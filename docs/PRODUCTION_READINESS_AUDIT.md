@@ -2,13 +2,13 @@
 
 Date: 16 October 2026.
 
-Stack inspected: React 19 + TypeScript + Vite 8 in `web/`, Laravel 13 REST API in `api/`, PostgreSQL, Laravel Sanctum bearer tokens for staff, opaque guest tokens, one Docker image for production.
+Stack inspected: React 19 + TypeScript + Vite 8 in `web/`, Laravel 13 REST API in `api/`, MySQL, Laravel Sanctum bearer tokens for staff, opaque guest tokens, one Docker image for production.
 
 ## Release status
 
 **NOT READY FOR PRODUCTION**
 
-Update: 23 December 2026. Dependency advisories found on that date were cleared by updating Laravel to 13.49.0 and the locked frontend packages (React Router 7.18.8, Vite 8.4.5, Vitest 4.1.12). Tests, a production boot, and a local backup restore passed. See `docs/TEST_REPORT.md`. The Namecheap host, HTTPS, and a real phone scan of a printed QR card are still unverified.
+Update: 23 December 2026. Dependency advisories found on that date were cleared by updating Laravel to 13.49.0 and the locked frontend packages (React Router 7.18.8, Vite 8.4.5, Vitest 4.1.12). Tests, a production boot, and a local backup restore passed. See `docs/TEST_REPORT.md`. The Namecheap host, HTTPS, and a real phone scan of a printed QR card are still unverified. The supported database is now MySQL. Earlier local drills used PostgreSQL.
 
 The application code for guest ordering, staff workflow, hotel isolation, and PostgreSQL startup is in place. On 17 October 2026 a clean PostgreSQL database was booted with `APP_ENV=production`, `APP_DEBUG=false`, and the existing application key. Migrations, the health check, a backup restore, and a migration rollback were executed against that database. The production host is now Namecheap, not Render. That Namecheap account has not been deployed from this machine.
 
@@ -24,7 +24,7 @@ The application code for guest ordering, staff workflow, hotel isolation, and Po
 | ID | Severity | Where | Evidence | Impact | Fix | Test |
 | --- | --- | --- | --- | --- | --- | --- |
 | PR-01 | High | `api/database/database.sqlite` tracked on `origin/main` | `git ls-files` previously listed the file. Working tree now stages its removal. | A local database file is in git history and the current remote commit. | Stop tracking it. Ignore `*.sqlite*`. Keep it out of the Docker build. | `git status` shows the deletion staged. Not pushed. |
-| PR-02 | High | Namecheap host | The previous public deploy target was Render. That config has been removed. | The live site is not up until Namecheap has PHP, PostgreSQL, `.env`, and SSL. | `docs/DEPLOYMENT.md` describes the cPanel steps. `api/public/.htaccess` serves the React app and sends `/api` to Laravel. | Not run on Namecheap. Local health check passed on 17 October 2026. |
+| PR-02 | High | Namecheap host | The previous public deploy target was Render. That config has been removed. | The live site is not up until Namecheap has PHP, MySQL, `.env`, and SSL. | `docs/DEPLOYMENT.md` describes the cPanel steps. `api/public/.htaccess` serves the React app and sends `/api` to Laravel. | Not run on Namecheap. Local health check passed on 17 October 2026. |
 | PR-03 | High | `web/src/api/client.ts`, guest layout | Staff bearer tokens and guest tokens are stored in `localStorage`. | A script injection on the site can read those tokens. | Content security policy on the pages. Cookie migration was not done; it would replace the current bearer design. | Header test on `/api/v1/health`. Browser login still uses the existing token storage. |
 | PR-04 | Medium | `web/src/admin/PrintPage.tsx` | The print page inserted the QR SVG with `dangerouslySetInnerHTML`. | Markup from the SVG response could run in the page. | Render the SVG as an image blob. | Browser: room 101 print card shows the QR image. |
 | PR-05 | Medium | API and nginx | API responses had no content security policy or HSTS. | Clickjacking and missing transport policy on the public site. | Headers added in `SecurityHeaders` and `docker/nginx.conf`. | `GET /api/v1/health` returned `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`. HSTS on Render was not observed. |
@@ -44,7 +44,7 @@ The application code for guest ordering, staff workflow, hotel isolation, and Po
 
 ### Database
 
-- No new migration. PostgreSQL remains the only supported database.
+- The supported database is MySQL. The domain migration uses MySQL check constraints and a generated unique column for one active QR token per room.
 - `api/database/database.sqlite` is removed from the index in this working tree. Commit and push that deletion before the next image build so the remote commit no longer carries the file.
 
 ### Compatibility

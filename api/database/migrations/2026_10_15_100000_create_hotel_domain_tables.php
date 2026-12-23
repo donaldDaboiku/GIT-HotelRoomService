@@ -82,7 +82,8 @@ return new class extends Migration
             $table->index(['hotel_id', 'room_id']);
         });
 
-        DB::statement("CREATE UNIQUE INDEX room_qr_tokens_one_active_per_room ON room_qr_tokens (room_id) WHERE status = 'active'");
+        DB::statement("alter table room_qr_tokens add active_room_id bigint unsigned generated always as (case when status = 'active' then room_id else null end) virtual");
+        DB::statement('create unique index room_qr_tokens_one_active_per_room on room_qr_tokens (active_room_id)');
 
         Schema::create('service_categories', function (Blueprint $table) {
             $table->id();

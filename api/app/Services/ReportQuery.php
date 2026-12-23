@@ -72,10 +72,10 @@ final class ReportQuery
             ->count();
 
         $ack = (clone $base)->whereNotNull('acknowledged_at')->selectRaw(
-            'avg(extract(epoch from (acknowledged_at - submitted_at))) as seconds',
+            'avg(timestampdiff(second, submitted_at, acknowledged_at)) as seconds',
         )->value('seconds');
         $done = (clone $base)->whereNotNull('completed_at')->selectRaw(
-            'avg(extract(epoch from (completed_at - submitted_at))) as seconds',
+            'avg(timestampdiff(second, submitted_at, completed_at)) as seconds',
         )->value('seconds');
 
         $volume = (clone $base)

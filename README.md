@@ -8,7 +8,7 @@ Guest room service for hotels, built by GreenPasture Integrated Tech System. Gue
 
 | Path | What it is |
 | --- | --- |
-| `api/` | Laravel JSON API and PostgreSQL |
+| `api/` | Laravel JSON API and MySQL |
 | `web/` | React guest, staff, admin, and platform screens |
 | `docs/` | Architecture, database, API, setup, deployment, and backup |
 

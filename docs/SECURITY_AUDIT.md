@@ -30,7 +30,7 @@ Date: 16 October 2026. Method: code review of authentication, tenant scope, uplo
 
 ## Unresolved issues
 
-1. **Namecheap is not deployed yet.** Locally, production mode booted on a clean PostgreSQL database with the real application key, and `/api/v1/health` returned 200. The live Namecheap account still needs PHP 8.4, PostgreSQL, `.env`, migrations, SSL, and a check of `https://your-domain/api/v1/health`. Shared PostgreSQL 10.23 has not been tested.
+1. **Namecheap is not deployed yet.** Locally, production mode booted on a clean database with the real application key, and `/api/v1/health` returned 200. The live Namecheap account still needs PHP 8.4, MySQL, `.env`, migrations, SSL, and a check of `https://your-domain/api/v1/health`.
 2. **Tokens in `localStorage`.** This matches the current bearer design. A content security policy reduces script injection. It does not remove the risk if a script is allowed later. Moving to HTTP-only cookies needs a planned change to Sanctum’s SPA cookie flow, CSRF, and the guest header. That migration was not started.
 3. **SQLite file still on `origin/main`.** The deletion is local until it is committed and pushed.
 4. **No self-service password reset.** There is no mail provider. Hotel administrators can set a new staff password. Rate limiting a reset endpoint does not apply because the endpoint does not exist.

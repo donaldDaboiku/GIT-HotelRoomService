@@ -40,9 +40,9 @@ class AdminRoomController extends Controller
         if ($search !== '') {
             $like = '%'.addcslashes($search, '%_\\').'%';
             $query->where(function ($inner) use ($like) {
-                $inner->where('number', 'ilike', $like)
-                    ->orWhere('floor', 'ilike', $like)
-                    ->orWhere('room_type', 'ilike', $like);
+                $inner->where('number', 'like', $like)
+                    ->orWhere('floor', 'like', $like)
+                    ->orWhere('room_type', 'like', $like);
             });
         }
         if (($filters['status'] ?? null) === 'active') {

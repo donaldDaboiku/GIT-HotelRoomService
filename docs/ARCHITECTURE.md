@@ -6,11 +6,11 @@ GreenPasture Integrated Tech System (GIT System) guest room-service application.
 
 | Path | Role |
 | --- | --- |
-| `api/` | Laravel 13 JSON API, PostgreSQL, Sanctum bearer tokens for staff |
+| `api/` | Laravel 13 JSON API, MySQL, Sanctum bearer tokens for staff |
 | `web/` | React 19 + TypeScript + Vite guest, staff, admin, and platform UI |
 | `docs/` | Architecture, data model, API, setup, deployment, and backup |
 
-The browser never talks to PostgreSQL. All prices, totals, status changes, and permissions are enforced in the API.
+The browser never talks to MySQL. All prices, totals, status changes, and permissions are enforced in the API.
 
 ## Request flow
 
@@ -47,4 +47,4 @@ In-app notifications are written when a request is created, assigned, escalated,
 
 ## Local data
 
-PostgreSQL on port `5433`, database `git_hotel`, role `git`. Port `5432` on this machine is a separate PostgreSQL service and is not used. `docker-compose.yml` publishes the same port and credentials when Docker is available.
+MySQL on port `3306`, database `git_hotel`, user `git`. `docker-compose.yml` publishes the same port and credentials when Docker is available.

@@ -2,7 +2,7 @@
 
 The production host is Namecheap shared hosting with cPanel. Do not use Render. `render.yaml` is not part of this project.
 
-This app needs PHP 8.3 or newer and PostgreSQL. On Namecheap, PostgreSQL is included on **Stellar Plus** and **Stellar Business**. The entry Stellar plan does not include PostgreSQL. Namecheap currently lists shared PostgreSQL as 10.23. This project is developed against PostgreSQL 16 and newer. If `php artisan migrate --force` fails on 10.23, move the database to a Namecheap VPS running PostgreSQL 16 or newer. Do not switch the app to MySQL.
+This app needs PHP 8.3 or newer and MySQL 8.0.16 or newer, or MariaDB 10.5 or newer. Namecheap shared hosting includes MySQL. The database user needs `CREATE`, `ALTER`, and `INDEX` so migrations can add the generated QR column and check constraints.
 
 Build the React app on your computer. Upload the built files. Shared hosting does not need Docker, nginx, or `npm run dev`.
 
@@ -31,8 +31,8 @@ Leave `VITE_API_URL` empty. The browser then calls `/api/v1` on the same domain.
 
 ## On Namecheap
 
-1. In cPanel, select PHP 8.4. Enable `pdo_pgsql`, `pgsql`, `gd`, `fileinfo`, `mbstring`, `openssl`, and `zip` if any of those are off. `gd` is required for QR PNG downloads. `zip` is required for bulk QR downloads.
-2. Create a PostgreSQL database and a user in cPanel. Grant that user access to that database only. cPanel prefixes both names with the account name.
+1. In cPanel, select PHP 8.4. Enable `pdo_mysql`, `mysqli`, `gd`, `fileinfo`, `mbstring`, `openssl`, and `zip` if any of those are off. `gd` is required for QR PNG downloads. `zip` is required for bulk QR downloads.
+2. Create a MySQL database and a user in cPanel. Grant that user access to that database only. cPanel prefixes both names with the account name.
 3. Upload the `api` folder to `/home/USERNAME/git-hotel`.
 4. Enable SSH in cPanel if it is off, then from the SSH terminal:
 
@@ -52,11 +52,11 @@ php artisan key:generate
 | `APP_URL` | `https://your-domain.example` |
 | `FRONTEND_URL` | `https://your-domain.example` |
 | `CORS_ALLOWED_ORIGINS` | `https://your-domain.example` |
-| `DB_CONNECTION` | `pgsql` |
+| `DB_CONNECTION` | `mysql` |
 | `DB_HOST` | `localhost` |
-| `DB_PORT` | `5432` |
-| `DB_DATABASE` | the cPanel PostgreSQL database name |
-| `DB_USERNAME` | the cPanel PostgreSQL user |
+| `DB_PORT` | `3306` |
+| `DB_DATABASE` | the cPanel MySQL database name |
+| `DB_USERNAME` | the cPanel MySQL user |
 | `DB_PASSWORD` | the password you set in cPanel |
 | `CACHE_STORE` | `file` |
 | `SESSION_DRIVER` | `file` |
@@ -89,7 +89,7 @@ QR codes use `FRONTEND_URL`. After the domain is live, print the room cards from
 
 - HTTPS is on and HTTP redirects to it.
 - `APP_DEBUG=false`.
-- The PostgreSQL user can use only this database.
+- The MySQL user can use only this database.
 - `storage/app/private` is outside the document root.
 - No `.env` file is inside the document root.
 - Online payment stays off. The settings endpoint rejects `allow_online_payment: true`.
@@ -105,4 +105,4 @@ Apache and LiteSpeed read `api/public/.htaccess`. That file sets the browser sec
 
 ## Backups
 
-Use the cPanel backup tool for the account, and also take a PostgreSQL dump as described in `docs/BACKUP.md`. A file backup without the database does not restore requests or rooms.
+Use the cPanel backup tool for the account, and also take a MySQL dump as described in `docs/BACKUP.md`. A file backup without the database does not restore requests or rooms.

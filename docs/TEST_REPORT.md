@@ -1,6 +1,6 @@
 # Test report
 
-Latest pass: 23 December 2026. Earlier results from 16–17 October 2026 are kept below.
+Latest pass: 23 December 2026. Earlier results from 16–17 October 2026 are kept below. Later the same day the supported database changed from PostgreSQL to MySQL. `php artisan migrate:fresh --seed` and `php artisan test` then passed on MySQL 9.6: 29 tests, 190 assertions. The October and earlier December rows below still describe the PostgreSQL drills.
 
 ## 23 December 2026
 

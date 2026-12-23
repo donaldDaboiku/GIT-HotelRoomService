@@ -193,6 +193,13 @@ class DemoSeeder extends Seeder
         }
     }
 
+    private function svg(string $label): string
+    {
+        $safe = htmlspecialchars($label, ENT_QUOTES | ENT_XML1, 'UTF-8');
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="#1f4d3a"/><text x="320" y="210" text-anchor="middle" fill="#f6f3ee" font-size="36" font-family="Georgia, serif">'.$safe.'</text></svg>';
+    }
+
     private function logo(Hotel $hotel, string $mark): void
     {
         $path = 'logos/'.$hotel->public_code.'.png';

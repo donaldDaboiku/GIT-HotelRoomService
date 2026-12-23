@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL. Money is `bigint` minor units (kobo). Rates are basis points from 0 to 10000. Every hotel-owned row has `hotel_id` except rows that belong to a parent which already has it and are still stamped with `hotel_id` where listed below. `personal_access_tokens` is the Sanctum table and is not hotel-scoped; the token belongs to a user, and the user belongs to one hotel or to the platform.
+MySQL. Money is `bigint` minor units (kobo). Rates are basis points from 0 to 10000. Every hotel-owned row has `hotel_id` except rows that belong to a parent which already has it and are still stamped with `hotel_id` where listed below. `personal_access_tokens` is the Sanctum table and is not hotel-scoped; the token belongs to a user, and the user belongs to one hotel or to the platform.
 
 ## Tables
 
@@ -34,7 +34,7 @@ Laravel also creates `cache`, `jobs`, and `personal_access_tokens`.
 ## Relationships
 
 - A hotel has one settings row, one subscription, many departments, rooms, users, services, menu rows, requests, and response targets.
-- A room has many QR tokens and many requests. A partial unique index allows only one `active` token per room.
+- A room has many QR tokens and many requests. A virtual generated column `active_room_id` is `room_id` while the token is active and `NULL` after revoke. A unique index on that column allows only one `active` token per room.
 - A request has many items, assignments, status history rows, notes, and attachments, and at most one feedback row.
 - A guest token has many requests. Guest queries filter on `guest_access_token_id`, so a reference alone is not authorization.
 - Staff queries add `hotel_id` from the signed-in user. Kitchen staff are further limited to `type = order`. Service staff are limited to non-orders in their department.

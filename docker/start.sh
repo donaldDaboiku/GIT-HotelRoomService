@@ -4,9 +4,9 @@ set -eu
 if [ -n "${DATABASE_URL:-}" ] && [ -z "${DB_URL:-}" ]; then
     export DB_URL="$DATABASE_URL"
 fi
-export DB_CONNECTION=pgsql
-if [ -z "${DB_URL:-}" ]; then
-    echo "PostgreSQL is required. Set DB_URL or DATABASE_URL before starting the container."
+export DB_CONNECTION=mysql
+if [ -z "${DB_URL:-}" ] && [ -z "${DB_DATABASE:-}" ]; then
+    echo "MySQL is required. Set DB_DATABASE or DB_URL before starting the container."
     exit 1
 fi
 case "${APP_KEY:-}" in

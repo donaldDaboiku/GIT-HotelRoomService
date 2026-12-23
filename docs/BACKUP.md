@@ -1,6 +1,6 @@
 # Backup and restore
 
-Back up the PostgreSQL database and the two storage trees. A database dump without the files loses logos, menu images, and fault photos.
+Back up the MySQL database and the two storage trees. A database dump without the files loses logos, menu images, and fault photos.
 
 ## What to copy
 
@@ -14,18 +14,18 @@ Back up the PostgreSQL database and the two storage trees. A database dump witho
 ## Dump
 
 ```bash
-pg_dump --host=127.0.0.1 --port=5433 --username=git --format=custom --file=git_hotel.dump git_hotel
+mysqldump --host=127.0.0.1 --port=3306 --user=git --single-transaction --routines --triggers --result-file=git_hotel.sql git_hotel
 ```
 
-Use the production host, port, and role in place of the local values. Store the dump off the application server.
+Use the production host, port, and user in place of the local values. Store the dump off the application server. Pass the password with a defaults file or `MYSQL_PWD` in the operator environment. Do not put the password on a shared command line.
 
 ## Restore
 
 Stop the API so requests are not written during the restore.
 
 ```bash
-createdb --host=127.0.0.1 --port=5433 --username=git git_hotel
-pg_restore --host=127.0.0.1 --port=5433 --username=git --dbname=git_hotel --clean --if-exists git_hotel.dump
+mysql --host=127.0.0.1 --port=3306 --user=git --execute="CREATE DATABASE IF NOT EXISTS git_hotel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql --host=127.0.0.1 --port=3306 --user=git git_hotel < git_hotel.sql
 ```
 
 Copy `storage/app/private` and `storage/app/public` back to the same paths, then run `php artisan storage:link` if `public/storage` is missing.
@@ -40,6 +40,4 @@ Confirm `APP_KEY` matches the environment that encrypted any framework data. Gue
 
 Test restores on a copy. Do not restore a production dump over the live database without a fresh dump taken immediately before.
 
-On 17 October 2026 this restore was executed locally. `pg_dump` of `git_hotel` was restored into an empty database, `git_hotel_restore`. That copy contained 3 hotels. The copy and the dump file were then removed. The source database was left unchanged.
-
-On 23 December 2026 the same restore was repeated. The copy contained 2 hotels, 4 rooms, and the `guest_access_tokens.revoked_at` column. The copy and the dump file were removed. The source database was left unchanged.
+Earlier local restore drills used PostgreSQL. Those copies were removed. The current supported database is MySQL.

@@ -14,7 +14,7 @@ use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -377,12 +377,7 @@ final class QrCodeService
 
                     return $token;
                 });
-            } catch (QueryException $exception) {
-                $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-                if ($sqlState !== '23505') {
-                    throw $exception;
-                }
-
+            } catch (UniqueConstraintViolationException) {
                 $existing = $room->activeQr()->first();
                 if ($existing instanceof RoomQrToken) {
                     return $existing;
