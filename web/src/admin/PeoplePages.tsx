@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, staffToken, type StaffUser } from '../api/client'
+import { Modal } from '../components/Modal'
 import { Notice } from '../components/ui'
 import { formatMinor } from '../lib/money'
 
@@ -7,6 +8,7 @@ export function StaffAdminPage() {
   const [people, setPeople] = useState<StaffUser[]>([])
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
   const [error, setError] = useState<unknown>(null)
+  const [creating, setCreating] = useState(false)
 
   function load() {
     Promise.all([
@@ -37,6 +39,7 @@ export function StaffAdminPage() {
         }),
       })
       event.currentTarget.reset()
+      setCreating(false)
       load()
     } catch (reason) {
       setError(reason)
@@ -52,38 +55,54 @@ export function StaffAdminPage() {
   }
 
   return (
-    <div className="stack">
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h2>Staff</h2>
+          <p className="muted">{people.length} accounts</p>
+        </div>
+        <button className="btn btn-primary" type="button" onClick={() => setCreating(true)}>Add staff</button>
+      </div>
       <Notice error={error} />
-      <form className="card" onSubmit={(event) => void create(event)}>
-        <h2>New staff account</h2>
-        <label className="field"><span>Name</span><input name="name" required /></label>
-        <label className="field"><span>Email</span><input name="email" type="email" required /></label>
-        <label className="field"><span>Temporary password</span><input name="password" type="password" minLength={10} required /></label>
-        <label className="field"><span>Role</span>
-          <select name="role" defaultValue="service_staff">
-            <option value="hotel_admin">Hotel administrator</option>
-            <option value="receptionist">Receptionist</option>
-            <option value="service_staff">Service staff</option>
-            <option value="kitchen_staff">Kitchen staff</option>
-          </select>
-        </label>
-        <label className="field"><span>Department</span>
-          <select name="department_id">
-            <option value="">None</option>
-            {departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-          </select>
-        </label>
-        <button className="btn btn-primary" type="submit">Create account</button>
-      </form>
-      {people.map((person) => (
-        <article key={person.id} className="card">
-          <strong>{person.name}</strong>
-          <p className="muted">{person.email} · {person.role_label} · {person.department?.name ?? 'No department'} · {person.status}</p>
-          {person.status === 'active'
-            ? <button className="btn" type="button" onClick={() => void status(person.id, 'suspended')}>Suspend</button>
-            : <button className="btn" type="button" onClick={() => void status(person.id, 'active')}>Activate</button>}
-        </article>
-      ))}
+      <div className="list">
+        {people.map((person) => (
+          <article key={person.id} className="list-row">
+            <div className="row">
+              <div className="grow">
+                <strong>{person.name}</strong>
+                <p className="muted">{person.email} · {person.role_label} · {person.department?.name ?? 'No department'} · {person.status}</p>
+              </div>
+              {person.status === 'active'
+                ? <button className="btn" type="button" onClick={() => void status(person.id, 'suspended')}>Suspend</button>
+                : <button className="btn" type="button" onClick={() => void status(person.id, 'active')}>Activate</button>}
+            </div>
+          </article>
+        ))}
+      </div>
+      {creating ? (
+        <Modal title="New staff account" onClose={() => setCreating(false)}>
+          <form onSubmit={(event) => void create(event)}>
+            <label className="field"><span>Name</span><input name="name" required /></label>
+            <label className="field"><span>Email</span><input name="email" type="email" required /></label>
+            <label className="field"><span>Temporary password</span><input name="password" type="password" minLength={10} required /></label>
+            <label className="field"><span>Role</span>
+              <select name="role" defaultValue="service_staff">
+                <option value="hotel_admin">Hotel administrator</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="service_staff">Service staff</option>
+                <option value="kitchen_staff">Kitchen staff</option>
+              </select>
+            </label>
+            <label className="field"><span>Department</span>
+              <select name="department_id">
+                <option value="">None</option>
+                {departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </label>
+            <button className="btn btn-primary" type="submit">Create account</button>
+          </form>
+        </Modal>
+      ) : null}
     </div>
   )
 }
@@ -116,6 +135,7 @@ export function ReportsPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [error, setError] = useState<unknown>(null)
+  const [details, setDetails] = useState(false)
 
   function load(start = from, end = to) {
     const query = new URLSearchParams()
@@ -147,8 +167,14 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="stack">
-      <form className="card row" onSubmit={(event) => { event.preventDefault(); load() }}>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h2>Reports</h2>
+          <p className="muted">Filter a date range, then export the request list.</p>
+        </div>
+      </div>
+      <form className="toolbar" onSubmit={(event) => { event.preventDefault(); load() }}>
         <label className="field"><span>From</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
         <label className="field"><span>To</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         <button className="btn btn-navy" type="submit">Filter</button>
@@ -156,7 +182,18 @@ export function ReportsPage() {
       </form>
       <Notice error={error} />
       {report ? (
-        <section className="card">
+        <>
+          <div className="grid stats">
+            <article className="card stat"><span className="muted">Requests</span><strong>{report.request_volume.total}</strong></article>
+            <article className="card stat"><span className="muted">Overdue</span><strong>{report.overdue_count}</strong></article>
+            <article className="card stat"><span className="muted">Payments received</span><strong>{formatMinor(report.food_payments_received_minor, report.currency)}</strong></article>
+            <article className="card stat"><span className="muted">Satisfaction</span><strong>{report.guest_satisfaction.average_rating ?? '—'}</strong></article>
+          </div>
+          <button className="btn" type="button" onClick={() => setDetails(true)}>Full report</button>
+        </>
+      ) : null}
+      {details && report ? (
+        <Modal title="Full report" onClose={() => setDetails(false)}>
           <p>{report.note}</p>
           <p>Requests {report.request_volume.total} · services {report.request_volume.service} · orders {report.request_volume.order} · maintenance {report.request_volume.maintenance}</p>
           <p>Average acknowledgement {minutes(report.average_acknowledgement_seconds)} · average completion {minutes(report.average_completion_seconds)}</p>
@@ -167,9 +204,9 @@ export function ReportsPage() {
           <p>Unpaid, not revenue {formatMinor(report.food_unpaid_minor, report.currency)}</p>
           <p>Service fees recorded {formatMinor(report.service_fee_value_minor, report.currency)} · received {formatMinor(report.service_fees_received_minor, report.currency)}</p>
           <p>Satisfaction {report.guest_satisfaction.average_rating ?? '—'} from {report.guest_satisfaction.responses} responses</p>
-          <h2>Most requested services</h2>
+          <h3>Most requested services</h3>
           {report.most_requested_services.map((row) => <p key={row.name}>{row.name} · {row.times}</p>)}
-        </section>
+        </Modal>
       ) : null}
     </div>
   )
@@ -186,9 +223,28 @@ export function AuditPage() {
   }, [])
 
   return (
-    <div className="stack">
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h2>Audit</h2>
+          <p className="muted">Recent hotel changes</p>
+        </div>
+      </div>
       <Notice error={error} />
-      {rows.map((row) => <p key={row.id} className="card">{row.action} · {row.by ?? 'System'} · {row.created_at}</p>)}
+      <div className="table-wrap card">
+        <table>
+          <thead><tr><th>Action</th><th>By</th><th>When</th></tr></thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.action}</td>
+                <td>{row.by ?? 'System'}</td>
+                <td>{row.created_at}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

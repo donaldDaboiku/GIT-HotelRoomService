@@ -134,7 +134,7 @@ Room body: `number`, `floor`, `room_type`, `is_active`. Creating a room issues a
 
 `GET /admin/rooms/qr-codes.zip` downloads PNG files for rooms with an active QR.
 
-`GET /admin/rooms/{id}/qr-code.svg` and `GET /admin/rooms/{id}/qr-code.png`
+`GET /admin/rooms/{id}/qr-code.svg` returns the raw QR image. `GET /admin/rooms/{id}/qr-code.png` downloads a printable card with the hotel logo, name, room number, QR code, and address.
 
 Reissue and revoke end current guest sessions for that room. The previous public code cannot open a new session.
 

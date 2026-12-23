@@ -194,21 +194,26 @@ class DemoSeeder extends Seeder
 
     private function logo(Hotel $hotel, string $mark): void
     {
-        $path = 'logos/'.$hotel->public_code.'.svg';
-        Storage::disk('public')->put($path, $this->svg($mark));
+        $path = 'logos/'.$hotel->public_code.'.png';
+        $image = imagecreatetruecolor(320, 320);
+        $green = imagecolorallocate($image, 31, 77, 58);
+        $cream = imagecolorallocate($image, 246, 243, 238);
+        imagefilledrectangle($image, 0, 0, 319, 319, $green);
+        imagefilledellipse($image, 160, 118, 120, 120, $cream);
+        $font = is_file('C:\\Windows\\Fonts\\georgia.ttf')
+            ? 'C:\\Windows\\Fonts\\georgia.ttf'
+            : (is_file('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf') ? '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' : null);
+        if ($font !== null) {
+            $box = imagettfbbox(28, 0, $font, $mark);
+            $width = abs(($box[2] ?? 0) - ($box[0] ?? 0));
+            imagettftext($image, 28, 0, (int) ((320 - $width) / 2), 230, $cream, $font, $mark);
+        } else {
+            imagestring($image, 5, 120, 210, $mark, $cream);
+        }
+        ob_start();
+        imagepng($image);
+        Storage::disk('public')->put($path, (string) ob_get_clean());
+        imagedestroy($image);
         $hotel->forceFill(['logo_path' => $path])->save();
-    }
-
-    private function svg(string $label): string
-    {
-        $safe = htmlspecialchars($label, ENT_QUOTES);
-
-        return <<<SVG
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
-          <rect width="640" height="480" fill="#1F4D3A"/>
-          <circle cx="320" cy="190" r="72" fill="#F6F3EE"/>
-          <text x="320" y="320" text-anchor="middle" fill="#F6F3EE" font-family="Georgia" font-size="42">{$safe}</text>
-        </svg>
-        SVG;
     }
 }

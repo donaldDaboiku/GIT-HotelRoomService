@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { Modal } from '../components/Modal'
 import { Notice, StatusPill, paymentLabel } from '../components/ui'
 import { formatWhen } from '../lib/money'
 import { t } from '../i18n/en'
@@ -43,19 +44,21 @@ export function RequestsPage() {
   }, [token, page])
 
   return (
-    <div className="stack">
-      <Link to={`/h/${hotelCode}/r/${roomCode}`}>{t('back')}</Link>
+    <div className="page">
       <h1>{t('viewRequests')}</h1>
       <Notice error={error} />
       {rows.length === 0 ? <p className="notice">{t('empty')}</p> : null}
-      {rows.map((row) => (
-        <Link key={row.reference} className="card" to={`/h/${hotelCode}/r/${roomCode}/requests/${row.reference}`}>
-          <strong>{row.reference}</strong>
-          <p>{row.type} · Room {row.room_number}</p>
-          <StatusPill status={row.status} label={row.status_label} />
-          <p className="muted">{formatWhen(row.submitted_at, place.hotel.timezone)}</p>
-        </Link>
-      ))}
+      <div className="list">
+        {rows.map((row) => (
+          <Link key={row.reference} className="list-row" to={`/h/${hotelCode}/r/${roomCode}/requests/${row.reference}`}>
+            <div className="row">
+              <strong>{row.reference}</strong>
+              <StatusPill status={row.status} label={row.status_label} />
+            </div>
+            <p className="muted">{row.type} · Room {row.room_number} · {formatWhen(row.submitted_at, place.hotel.timezone)}</p>
+          </Link>
+        ))}
+      </div>
       {lastPage > 1 ? (
         <div className="actions">
           <button className="btn" type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
@@ -74,6 +77,7 @@ export function RequestDetailPage() {
   const [error, setError] = useState<unknown>(null)
   const [rating, setRating] = useState(5)
   const [comment, setComment] = useState('')
+  const [panel, setPanel] = useState<'history' | 'feedback' | null>(null)
   const base = `/h/${hotelCode}/r/${roomCode}`
 
   function load() {
@@ -94,17 +98,24 @@ export function RequestDetailPage() {
       token,
       guest: true,
       body: JSON.stringify({ rating, comment, category: row?.type }),
-    }).then(load).catch(setError)
+    }).then(() => {
+      setPanel(null)
+      load()
+    }).catch(setError)
   }
 
   if (!row) return error ? <Notice error={error} /> : <p>Loading…</p>
 
   return (
-    <div className="stack">
+    <div className="page">
       <Link to={`${base}/requests`}>{t('back')}</Link>
       <p className="eyebrow">{t('reference')}</p>
       <h1>{row.reference}</h1>
-      <StatusPill status={row.status} label={row.status_label} />
+      <div className="actions">
+        <StatusPill status={row.status} label={row.status_label} />
+        <button className="btn" type="button" onClick={() => setPanel('history')}>Status history</button>
+        {row.feedback.can_submit ? <button className="btn btn-primary" type="button" onClick={() => setPanel('feedback')}>Leave feedback</button> : null}
+      </div>
       <p>Submitted {formatWhen(row.submitted_at, place.hotel.timezone)}</p>
       {row.completed_at ? <p>Completed {formatWhen(row.completed_at, place.hotel.timezone)}</p> : null}
       {row.guest_note ? <p>{row.guest_note}</p> : null}
@@ -119,12 +130,6 @@ export function RequestDetailPage() {
         <p><strong>Total {row.totals.total_display}</strong></p>
         <p>{paymentLabel(row.payment_method)} · {row.payment_status}</p>
       </section>
-      <section className="card">
-        <h2>Status history</h2>
-        {row.history.map((entry, index) => (
-          <p key={`${entry.at}-${index}`}>{entry.to} · {formatWhen(entry.at, place.hotel.timezone)}{entry.message ? ` · ${entry.message}` : ''}</p>
-        ))}
-      </section>
       {row.messages.length > 0 ? (
         <section className="card">
           <h2>Messages</h2>
@@ -133,17 +138,25 @@ export function RequestDetailPage() {
       ) : null}
       {row.can_cancel ? <button className="btn btn-ghost" type="button" onClick={() => void cancel()}>Cancel request</button> : null}
       {row.feedback.existing ? <p>Your rating: {row.feedback.existing.rating} / 5</p> : null}
-      {row.feedback.can_submit ? (
-        <form className="card" onSubmit={(event) => { event.preventDefault(); void feedback() }}>
-          <h2>How was this request?</h2>
-          <label className="field"><span>Rating</span>
-            <select value={rating} onChange={(event) => setRating(Number(event.target.value))}>
-              {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Comment</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
-          <button className="btn btn-primary" type="submit">Send feedback</button>
-        </form>
+      {panel === 'history' ? (
+        <Modal title="Status history" onClose={() => setPanel(null)}>
+          {row.history.map((entry, index) => (
+            <p key={`${entry.at}-${index}`}>{entry.to} · {formatWhen(entry.at, place.hotel.timezone)}{entry.message ? ` · ${entry.message}` : ''}</p>
+          ))}
+        </Modal>
+      ) : null}
+      {panel === 'feedback' ? (
+        <Modal title="How was this request?" onClose={() => setPanel(null)}>
+          <form onSubmit={(event) => { event.preventDefault(); void feedback() }}>
+            <label className="field"><span>Rating</span>
+              <select value={rating} onChange={(event) => setRating(Number(event.target.value))}>
+                {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Comment</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+            <button className="btn btn-primary" type="submit">Send feedback</button>
+          </form>
+        </Modal>
       ) : null}
     </div>
   )

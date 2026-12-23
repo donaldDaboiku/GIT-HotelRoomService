@@ -2,8 +2,13 @@ import { NavLink, Outlet } from 'react-router-dom'
 
 export function AdminLayout() {
   return (
-    <div className="stack">
-      <h1>Hotel setup</h1>
+    <div>
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h1>Hotel setup</h1>
+        </div>
+      </div>
       <nav className="desk-nav" aria-label="Administration">
         <NavLink to="/admin" end>Profile</NavLink>
         <NavLink to="/admin/rooms">Rooms</NavLink>

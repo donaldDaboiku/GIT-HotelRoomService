@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, staffToken, staffUser } from '../api/client'
+import { Modal } from '../components/Modal'
 import { Notice, StatusPill, paymentLabel } from '../components/ui'
 import { formatMinor, formatWhen } from '../lib/money'
 
@@ -59,6 +60,7 @@ export function RequestDetailPage() {
   const [userId, setUserId] = useState('')
   const [priority, setPriority] = useState('normal')
   const [payment, setPayment] = useState('unpaid')
+  const [panel, setPanel] = useState<'assign' | 'priority' | 'payment' | 'history' | null>(null)
 
   function load() {
     api<{ data: Detail }>(`/staff/requests/${id}`, { token: staffToken() })
@@ -97,15 +99,17 @@ export function RequestDetailPage() {
       })
       setRow(response.data)
       setNote('')
+      return true
     } catch (reason) {
       setError(reason)
+      return false
     }
   }
 
   if (!row) return error ? <Notice error={error} /> : <p>Loading…</p>
 
   return (
-    <div className="stack">
+    <div className="page">
       <Link to="/staff/requests">Back to requests</Link>
       <p className="eyebrow">Room {row.room.number}</p>
       <h1>{row.reference}</h1>
@@ -113,6 +117,10 @@ export function RequestDetailPage() {
         <StatusPill status={row.status} label={row.status_label} />
         {row.overdue ? <span className="pill pill-bad">Overdue</span> : null}
         <span className="pill">{row.priority}</span>
+        {row.can_assign ? <button className="btn" type="button" onClick={() => setPanel('assign')}>Assign</button> : null}
+        {row.can_set_priority ? <button className="btn" type="button" onClick={() => setPanel('priority')}>Priority</button> : null}
+        {row.can_record_payment ? <button className="btn" type="button" onClick={() => setPanel('payment')}>Payment</button> : null}
+        <button className="btn" type="button" onClick={() => setPanel('history')}>History</button>
       </div>
       <p>Submitted {formatWhen(row.submitted_at)}{row.due_at ? ` · target ${formatWhen(row.due_at)}` : ''}</p>
       {row.guest_note ? <p>{row.guest_note}</p> : null}
@@ -149,9 +157,8 @@ export function RequestDetailPage() {
         <label className="row"><input type="checkbox" checked={guestVisible} onChange={(event) => setGuestVisible(event.target.checked)} /> Guest can see this note</label>
         <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/notes`, { body: note, guest_visible: guestVisible })}>Save note</button>
       </section>
-      {row.can_assign ? (
-        <section className="card">
-          <h2>Assign</h2>
+      {panel === 'assign' && row.can_assign ? (
+        <Modal title="Assign" onClose={() => setPanel(null)}>
           <label className="field"><span>Department</span>
             <select value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
               <option value="">Choose</option>
@@ -164,52 +171,51 @@ export function RequestDetailPage() {
               {assignees.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
             </select>
           </label>
-          <button className="btn btn-navy" type="button" disabled={!departmentId} onClick={() => void act(`/staff/requests/${row.id}/assign`, { department_id: Number(departmentId), user_id: userId ? Number(userId) : null })}>Assign</button>
+          <button className="btn btn-navy" type="button" disabled={!departmentId} onClick={() => void act(`/staff/requests/${row.id}/assign`, { department_id: Number(departmentId), user_id: userId ? Number(userId) : null }).then((ok) => { if (ok) setPanel(null) })}>Assign</button>
           {staffUser()?.role === 'receptionist' || staffUser()?.role === 'hotel_admin' ? (
             <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/escalate`, { note: note || 'Escalated from the desk.' })}>Escalate</button>
           ) : null}
-        </section>
+        </Modal>
       ) : null}
-      {row.can_set_priority ? (
-        <section className="card">
-          <h2>Priority</h2>
+      {panel === 'priority' && row.can_set_priority ? (
+        <Modal title="Priority" onClose={() => setPanel(null)}>
           <div className="row">
             <select value={priority} onChange={(event) => setPriority(event.target.value)}>
               <option value="normal">Normal</option>
               <option value="high">High</option>
               <option value="urgent">Urgent</option>
             </select>
-            <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/priority`, { priority })}>Save priority</button>
+            <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/priority`, { priority }).then((ok) => { if (ok) setPanel(null) })}>Save priority</button>
           </div>
-        </section>
+        </Modal>
       ) : null}
-      {row.can_record_payment ? (
-        <section className="card">
-          <h2>Payment record</h2>
+      {panel === 'payment' && row.can_record_payment ? (
+        <Modal title="Payment record" onClose={() => setPanel(null)}>
           <div className="row">
             <select value={payment} onChange={(event) => setPayment(event.target.value)}>
               <option value="unpaid">Unpaid</option>
               <option value="paid">Paid</option>
               <option value="refunded">Refunded</option>
             </select>
-            <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/payment`, { payment_status: payment })}>Record</button>
+            <button className="btn" type="button" onClick={() => void act(`/staff/requests/${row.id}/payment`, { payment_status: payment }).then((ok) => { if (ok) setPanel(null) })}>Record</button>
           </div>
-        </section>
+        </Modal>
       ) : null}
-      <section className="card">
-        <h2>History</h2>
-        {row.history.map((entry, index) => (
-          <p key={`${entry.at}-${index}`}>{entry.to}{entry.by ? ` · ${entry.by}` : ''} · {formatWhen(entry.at)}{entry.note ? ` · ${entry.note}` : ''}</p>
-        ))}
-        {row.notes.map((entry) => <p key={entry.id}>{entry.guest_visible ? 'Guest note' : 'Internal'} · {entry.by}: {entry.body}</p>)}
-        {row.assignments.map((entry, index) => <p key={index}>{entry.department}{entry.assignee ? ` · ${entry.assignee}` : ''} · {entry.by}</p>)}
-        {row.feedback ? <p>Guest rating {row.feedback.rating}/5 {row.feedback.comment}</p> : null}
-        {row.attachments.map((file) => (
-          <p key={file.id}>
-            <button className="btn" type="button" onClick={() => void downloadAttachment(file.id, file.name)}>{file.name}</button>
-          </p>
-        ))}
-      </section>
+      {panel === 'history' ? (
+        <Modal title="History" onClose={() => setPanel(null)}>
+          {row.history.map((entry, index) => (
+            <p key={`${entry.at}-${index}`}>{entry.to}{entry.by ? ` · ${entry.by}` : ''} · {formatWhen(entry.at)}{entry.note ? ` · ${entry.note}` : ''}</p>
+          ))}
+          {row.notes.map((entry) => <p key={entry.id}>{entry.guest_visible ? 'Guest note' : 'Internal'} · {entry.by}: {entry.body}</p>)}
+          {row.assignments.map((entry, index) => <p key={index}>{entry.department}{entry.assignee ? ` · ${entry.assignee}` : ''} · {entry.by}</p>)}
+          {row.feedback ? <p>Guest rating {row.feedback.rating}/5 {row.feedback.comment}</p> : null}
+          {row.attachments.map((file) => (
+            <p key={file.id}>
+              <button className="btn" type="button" onClick={() => void downloadAttachment(file.id, file.name)}>{file.name}</button>
+            </p>
+          ))}
+        </Modal>
+      ) : null}
     </div>
   )
 }

@@ -31,7 +31,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="guest-wrap stack">
+    <main className="guest-wrap page">
       <p className="eyebrow">GIT System</p>
       <h1>{t('staffSignIn')}</h1>
       <form className="card" onSubmit={(event) => void submit(event)}>

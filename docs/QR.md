@@ -38,7 +38,7 @@ Migration `2026_12_22_230000_add_guest_session_revocation` adds `revoked_at`. It
 
 Search and filters cover room number, floor, type, room status, and QR status. The list is paged.
 
-Printed cards show the hotel logo when one is uploaded, the hotel name, the room number, the QR code, **SCAN TO REQUEST A SERVICE**, and GPIT Guest Services.
+Printed cards and downloaded PNG files show the hotel logo when one is uploaded, the hotel name, the room number, the QR code, the hotel address, and **SCAN TO REQUEST A SERVICE**. The ZIP download uses the same card image for each room.
 
 ## Guest workflow
 

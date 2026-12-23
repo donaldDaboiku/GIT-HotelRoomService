@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Link, Outlet, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
 import { ApiError, api } from '../api/client'
 import { t } from '../i18n/en'
 import { guestAccessKind, type GuestAccessKind } from '../lib/qr'
@@ -113,11 +113,13 @@ export function GuestLayout() {
     }
   }, [hotelCode, roomCode])
 
+  const base = `/h/${hotelCode}/r/${roomCode}`
+
   return (
-    <div className="app">
+    <div className={`app${state ? ' guest-app' : ''}`}>
       <a className="skip" href="#main">Skip to content</a>
       <header className="guest-wrap topbar">
-        <Link className="brand" to={`/h/${hotelCode}/r/${roomCode}`}>
+        <Link className="brand" to={base}>
           {state?.place.hotel.logo_url
             ? <img src={state.place.hotel.logo_url} alt="" />
             : <span className="mark">G</span>}
@@ -127,7 +129,7 @@ export function GuestLayout() {
           </span>
         </Link>
       </header>
-      <main id="main" className="guest-wrap stack">
+      <main id="main" className="guest-wrap">
         {kind ? <GuestAccessNotice kind={kind} /> : null}
         {kind === 'expired' ? (
           <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
@@ -137,6 +139,14 @@ export function GuestLayout() {
         {loading && !state && !kind ? <p>{t('loading')}…</p> : null}
         {state ? <GuestContext.Provider value={state}><Outlet /></GuestContext.Provider> : null}
       </main>
+      {state ? (
+        <nav className="guest-dock" aria-label="Guest">
+          <NavLink to={base} end>Home</NavLink>
+          <NavLink to={`${base}/menu`}>Food</NavLink>
+          <NavLink to={`${base}/services`}>Services</NavLink>
+          <NavLink to={`${base}/requests`}>Requests</NavLink>
+        </nav>
+      ) : null}
     </div>
   )
 }

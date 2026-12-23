@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError, api } from '../api/client'
+import { Modal } from '../components/Modal'
 import { Notice, paymentLabel } from '../components/ui'
 import { t } from '../i18n/en'
 import { formatMinor } from '../lib/money'
@@ -37,6 +38,7 @@ export function MenuPage() {
   const [error, setError] = useState<unknown>(null)
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [cartOpen, setCartOpen] = useState(false)
   const base = `/h/${hotelCode}/r/${roomCode}`
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function MenuPage() {
   const lines = Object.entries(cart)
     .filter(([, line]) => line.quantity > 0)
     .map(([id, line]) => ({ menu_item_id: Number(id), quantity: line.quantity, notes: line.notes }))
+  const itemCount = lines.reduce((total, line) => total + line.quantity, 0)
 
   useEffect(() => {
     if (lines.length === 0) {
@@ -79,9 +82,12 @@ export function MenuPage() {
       })
       setDone(created.data.reference)
       setCart({})
+      setCartOpen(false)
     } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 409 && reason.payload?.reference) setDone(reason.payload.reference)
-      else setError(reason)
+      if (reason instanceof ApiError && reason.status === 409 && reason.payload?.reference) {
+        setDone(reason.payload.reference)
+        setCartOpen(false)
+      } else setError(reason)
     } finally {
       setBusy(false)
     }
@@ -90,10 +96,13 @@ export function MenuPage() {
   const visible = filter === 'all' ? menu : menu.filter((category) => category.id === filter)
 
   return (
-    <div className="stack">
-      <Link to={base}>{t('back')}</Link>
-      <h1>{t('food')}</h1>
-      <p className="muted">This is an order request. It is not a confirmed or paid order until the hotel accepts it and records payment.</p>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>{t('food')}</h1>
+          <p className="muted">This is an order request. The hotel accepts it and records payment separately.</p>
+        </div>
+      </div>
       <Notice error={error} />
       {done ? <p className="notice">Order request {done} was received. <Link to={`${base}/requests/${done}`}>Track it</Link></p> : null}
       <div className="filters" role="toolbar" aria-label="Menu categories">
@@ -110,7 +119,7 @@ export function MenuPage() {
               {item.image_url ? <img className="thumb" src={item.image_url} alt="" /> : <div className="thumb" />}
               <div>
                 <strong>{item.name}</strong>
-                <p>{item.description}</p>
+                {item.description ? <p>{item.description}</p> : null}
                 <p>{item.price_display}{item.dietary_info ? ` · ${item.dietary_info}` : ''}</p>
                 {item.is_sold_out ? <span className="pill pill-bad">Sold out</span> : (
                   <div className="qty">
@@ -130,25 +139,32 @@ export function MenuPage() {
           ))}
         </section>
       ))}
-      <aside className="card">
-        <h2>{t('cart')}</h2>
-        {quote ? (
-          <>
-            <p>Subtotal {formatMinor(quote.totals.subtotal_minor, quote.currency)}</p>
-            <p>Service charge {quote.service_charge_label} {formatMinor(quote.totals.service_charge_minor, quote.currency)}</p>
-            <p>Tax {quote.tax_label} {formatMinor(quote.totals.tax_minor, quote.currency)}</p>
-            <p><strong>Total {formatMinor(quote.totals.total_minor, quote.currency)}</strong></p>
-          </>
-        ) : <p className="muted">Add an item to see the server total.</p>}
-        <label className="field">
-          <span>Payment</span>
-          <select value={payment} onChange={(event) => setPayment(event.target.value)}>
-            {place.hotel.payment_methods.map((method) => <option key={method} value={method}>{paymentLabel(method)}</option>)}
-          </select>
-        </label>
-        <label className="field"><span>Order note</span><textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
-        <button className="btn btn-primary" type="button" disabled={busy || lines.length === 0} onClick={() => void placeOrder()}>{t('placeOrder')}</button>
-      </aside>
+      {itemCount > 0 ? (
+        <button className="order-bar" type="button" onClick={() => setCartOpen(true)}>
+          <span>{itemCount} item{itemCount === 1 ? '' : 's'}</span>
+          <strong>{quote ? formatMinor(quote.totals.total_minor, quote.currency) : t('cart')}</strong>
+        </button>
+      ) : null}
+      {cartOpen ? (
+        <Modal title={t('cart')} onClose={() => setCartOpen(false)}>
+          {quote ? (
+            <>
+              <p>Subtotal {formatMinor(quote.totals.subtotal_minor, quote.currency)}</p>
+              <p>Service charge {quote.service_charge_label} {formatMinor(quote.totals.service_charge_minor, quote.currency)}</p>
+              <p>Tax {quote.tax_label} {formatMinor(quote.totals.tax_minor, quote.currency)}</p>
+              <p><strong>Total {formatMinor(quote.totals.total_minor, quote.currency)}</strong></p>
+            </>
+          ) : <p className="muted">Add an item to see the server total.</p>}
+          <label className="field">
+            <span>Payment</span>
+            <select value={payment} onChange={(event) => setPayment(event.target.value)}>
+              {place.hotel.payment_methods.map((method) => <option key={method} value={method}>{paymentLabel(method)}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>Order note</span><textarea value={note} onChange={(event) => setNote(event.target.value)} /></label>
+          <button className="btn btn-primary" type="button" disabled={busy || lines.length === 0} onClick={() => void placeOrder()}>{t('placeOrder')}</button>
+        </Modal>
+      ) : null}
     </div>
   )
 }

@@ -16,6 +16,7 @@ use chillerlan\QRCode\Output\QRMarkupSVG;
 use chillerlan\QRCode\QRCode;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 final class QrCodeService
@@ -145,6 +146,182 @@ final class QrCodeService
         }
 
         return $rendered;
+    }
+
+    public function cardPng(Hotel $hotel, Room $room, RoomQrToken $token): string
+    {
+        if (! extension_loaded('gd')) {
+            throw new RuntimeException('PNG cards need the PHP gd extension.');
+        }
+
+        $canvas = imagecreatetruecolor(800, 1120);
+        if ($canvas === false) {
+            throw new RuntimeException('Could not create the QR card.');
+        }
+
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        $navy = imagecolorallocate($canvas, 16, 36, 62);
+        $muted = imagecolorallocate($canvas, 95, 88, 78);
+        imagefilledrectangle($canvas, 0, 0, 799, 1119, $white);
+
+        $y = 48;
+        $logo = $this->logoImage($hotel);
+        if ($logo !== null) {
+            $this->pasteContained($canvas, $logo, 340, $y, 120, 120);
+            imagedestroy($logo);
+            $y += 140;
+        }
+
+        $y = $this->drawCentered($canvas, $hotel->name, $y, 28, $navy, true);
+        $y = $this->drawCentered($canvas, 'Room '.$room->number, $y + 8, 26, $navy, true);
+
+        $qr = imagecreatefromstring($this->png($this->url($hotel, $token)));
+        if ($qr === false) {
+            imagedestroy($canvas);
+            throw new RuntimeException('Could not place the QR code on the card.');
+        }
+        $qrSize = 420;
+        imagecopyresampled($canvas, $qr, 190, $y + 16, 0, 0, $qrSize, $qrSize, imagesx($qr), imagesy($qr));
+        imagedestroy($qr);
+        $y += $qrSize + 40;
+
+        if (filled($hotel->address)) {
+            $y = $this->drawCentered($canvas, (string) $hotel->address, $y, 18, $muted, false);
+        }
+
+        $this->drawCentered($canvas, 'SCAN TO REQUEST A SERVICE', $y + 18, 16, $navy, true);
+
+        ob_start();
+        imagepng($canvas);
+        $png = (string) ob_get_clean();
+        imagedestroy($canvas);
+
+        if (! str_starts_with($png, "\x89PNG")) {
+            throw new RuntimeException('QR card renderer did not return PNG.');
+        }
+
+        return $png;
+    }
+
+    /**
+     * @param  \GdImage  $canvas
+     */
+    private function drawCentered($canvas, string $text, int $y, int $size, int $color, bool $bold): int
+    {
+        $font = $this->font($bold);
+        $lines = $this->wrap($text, $font, $size, 680);
+        foreach ($lines as $line) {
+            if ($font !== null) {
+                $box = imagettfbbox($size, 0, $font, $line);
+                $width = abs(($box[2] ?? 0) - ($box[0] ?? 0));
+                imagettftext($canvas, $size, 0, (int) ((800 - $width) / 2), $y + $size, $color, $font, $line);
+                $y += $size + 12;
+            } else {
+                $width = imagefontwidth(5) * strlen($line);
+                imagestring($canvas, 5, (int) ((800 - $width) / 2), $y, $line, $color);
+                $y += 20;
+            }
+        }
+
+        return $y;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wrap(string $text, ?string $font, int $size, int $maxWidth): array
+    {
+        $words = preg_split('/\s+/', trim($text)) ?: [];
+        $lines = [];
+        $current = '';
+        foreach ($words as $word) {
+            $trial = $current === '' ? $word : $current.' '.$word;
+            $width = $font !== null
+                ? abs((imagettfbbox($size, 0, $font, $trial)[2] ?? 0) - (imagettfbbox($size, 0, $font, $trial)[0] ?? 0))
+                : imagefontwidth(5) * strlen($trial);
+            if ($current !== '' && $width > $maxWidth) {
+                $lines[] = $current;
+                $current = $word;
+            } else {
+                $current = $trial;
+            }
+        }
+        if ($current !== '') {
+            $lines[] = $current;
+        }
+
+        return $lines === [] ? [''] : $lines;
+    }
+
+    private function font(bool $bold): ?string
+    {
+        $candidates = $bold
+            ? [
+                'C:\\Windows\\Fonts\\arialbd.ttf',
+                'C:\\Windows\\Fonts\\segoeuib.ttf',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+                '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+            ]
+            : [
+                'C:\\Windows\\Fonts\\arial.ttf',
+                'C:\\Windows\\Fonts\\segoeui.ttf',
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+                '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+            ];
+
+        foreach ($candidates as $path) {
+            if (is_file($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function logoImage(Hotel $hotel): ?\GdImage
+    {
+        if (! filled($hotel->logo_path)) {
+            return null;
+        }
+
+        $path = Storage::disk('public')->path($hotel->logo_path);
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $image = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'png' => @imagecreatefrompng($path),
+            'jpg', 'jpeg' => @imagecreatefromjpeg($path),
+            'webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+            default => false,
+        };
+
+        return $image instanceof \GdImage ? $image : null;
+    }
+
+    /**
+     * @param  \GdImage  $canvas
+     * @param  \GdImage  $logo
+     */
+    private function pasteContained($canvas, $logo, int $x, int $y, int $boxWidth, int $boxHeight): void
+    {
+        $width = imagesx($logo);
+        $height = imagesy($logo);
+        $scale = min($boxWidth / max($width, 1), $boxHeight / max($height, 1));
+        $drawWidth = max(1, (int) round($width * $scale));
+        $drawHeight = max(1, (int) round($height * $scale));
+        imagecopyresampled(
+            $canvas,
+            $logo,
+            $x + (int) (($boxWidth - $drawWidth) / 2),
+            $y + (int) (($boxHeight - $drawHeight) / 2),
+            0,
+            0,
+            $drawWidth,
+            $drawHeight,
+            $width,
+            $height
+        );
     }
 
     private function render(

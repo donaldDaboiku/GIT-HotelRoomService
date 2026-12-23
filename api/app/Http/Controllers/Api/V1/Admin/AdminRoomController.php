@@ -233,7 +233,7 @@ class AdminRoomController extends Controller
             }
             $zip->addFromString(
                 'room-'.$this->safeName($room->number).'.png',
-                $this->qr->png($this->qr->url($room->hotel, $token)),
+                $this->qr->cardPng($room->hotel, $room, $token),
             );
         }
         $zip->close();
@@ -256,7 +256,7 @@ class AdminRoomController extends Controller
     {
         $model = $this->room($request, $room)->load('activeQr', 'hotel');
         abort_if($model->activeQr === null, 404, 'This room has no active QR code.');
-        $png = $this->qr->png($this->qr->url($model->hotel, $model->activeQr));
+        $png = $this->qr->cardPng($model->hotel, $model, $model->activeQr);
 
         return response($png, 200, [
             'Content-Type' => 'image/png',

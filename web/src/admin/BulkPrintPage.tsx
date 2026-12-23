@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, staffToken } from '../api/client'
 import { Empty, Notice } from '../components/ui'
+import { QrPrintCard } from './QrPrintCard'
 
-type Hotel = { name: string; logo_url: string | null }
+type Hotel = { name: string; logo_url: string | null; address: string | null }
 type RoomRow = { id: number; number: string; qr: { url: string } | null }
 type Card = { id: number; number: string; svgUrl: string }
 
@@ -61,15 +62,7 @@ export function BulkPrintPage() {
       {!loading && cards.length === 0 ? <Empty>No active room QR codes to print.</Empty> : null}
       <div className="print-grid">
         {cards.map((card) => (
-          <article key={card.id} className="print-sheet">
-            <p className="eyebrow">GPIT Guest Services</p>
-            {hotel?.logo_url ? <img className="print-logo" src={hotel.logo_url} alt="" /> : null}
-            <h1>{hotel?.name ?? ''}</h1>
-            <p className="print-room">Room {card.number}</p>
-            <img src={card.svgUrl} alt={`QR code for room ${card.number}`} width={240} height={240} />
-            <h2>SCAN TO REQUEST A SERVICE</h2>
-            <p className="muted">Point your phone camera at this code. No app and no account are required.</p>
-          </article>
+          <QrPrintCard key={card.id} hotel={hotel} roomNumber={card.number} svgUrl={card.svgUrl} />
         ))}
       </div>
     </div>

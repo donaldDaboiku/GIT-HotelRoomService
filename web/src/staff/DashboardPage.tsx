@@ -32,9 +32,14 @@ export function DashboardPage() {
   }, [])
 
   return (
-    <div className="stack">
-      <h1>Today</h1>
-      <p className="muted">Overdue means a configured response target has passed. It is not a promised arrival time.</p>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <p className="eyebrow">Operations</p>
+          <h1>Today</h1>
+          <p className="muted">Overdue means a response target has passed. It is not a promised arrival time.</p>
+        </div>
+      </div>
       <Notice error={error} />
       <div className="grid stats">
         {cards.map((card) => (
@@ -45,6 +50,7 @@ export function DashboardPage() {
         ))}
       </div>
       <nav className="actions" aria-label="Department queues">
+        <Link className="btn btn-navy" to="/staff/requests">Open requests</Link>
         <Link className="btn" to="/staff/requests?type=service">Reception and services</Link>
         <Link className="btn" to="/staff/requests?type=order">Kitchen</Link>
         <Link className="btn" to="/staff/requests?type=maintenance">Maintenance</Link>

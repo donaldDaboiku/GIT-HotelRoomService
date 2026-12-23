@@ -50,7 +50,7 @@ export function StaffLayout() {
           {user.role === 'hotel_admin' ? <NavLink to="/admin">Hotel setup</NavLink> : null}
         </nav>
       </header>
-      <main id="main" className="wrap stack">
+      <main id="main" className="wrap">
         <Outlet context={user satisfies StaffUser} />
       </main>
     </div>

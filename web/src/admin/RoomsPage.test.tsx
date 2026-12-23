@@ -55,6 +55,8 @@ describe('RoomsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
     expect(await screen.findByAltText('Room QR code preview')).toBeTruthy()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
     await userEvent.click(screen.getByRole('button', { name: 'Reissue' }))
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByText(/printed card will stop working/)).toBeTruthy()
@@ -90,6 +92,7 @@ describe('RoomsPage', () => {
 
     render(<MemoryRouter><RoomsPage /></MemoryRouter>)
     expect(await screen.findByText('Room 101')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
     await userEvent.click(screen.getByRole('button', { name: 'Download PNG' }))
     await waitFor(() => expect(click).toHaveBeenCalled())
 
